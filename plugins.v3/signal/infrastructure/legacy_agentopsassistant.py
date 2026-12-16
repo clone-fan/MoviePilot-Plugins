@@ -303,7 +303,8 @@ class LegacyAgentOpsAssistantPurgeMixin:
         }
         target = AGENTOPSASSISTANT_PURGE_TARGET
         try:
-            from app.sdk.plugins import PluginManager
+            from .notice_transport import plugin_manager_class
+            PluginManager = plugin_manager_class()
             from app.db.oper.plugindata import PluginDataOper
             from app.db.oper.systemconfig import SystemConfigOper
             from app.db.oper.userconfig import UserConfigOper

@@ -263,7 +263,8 @@ class BackupArchiveService:
             yield from generation_plugin_paths(Path(local_repo), plugin_id)
 
     def _collect_plugins(self, work_dir: Path) -> Tuple[List[Dict[str, Any]], List[str], Dict[str, Any]]:
-        from app.sdk.plugins import PluginManager
+        from ..infrastructure.notice_transport import plugin_manager_class
+        PluginManager = plugin_manager_class()
         from app.db.oper.plugindata import PluginDataOper
         from app.db.oper.systemconfig import SystemConfigOper
 

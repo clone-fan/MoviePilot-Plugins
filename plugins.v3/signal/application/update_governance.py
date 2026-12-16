@@ -27,6 +27,9 @@ SELF_UPDATE_TARGET_FIELDS = ("id", "name", "old", "new", "repo_url",
 SELF_UPDATE_IN_FLIGHT_SECONDS = 300
 SELF_UPDATE_VERIFY_DELAY_SECONDS = 5
 SELF_UPDATE_VERIFY_MAX_ATTEMPTS = 8
+# Scheduler.list() 的 status 是展示文案（v3.3.5 execution.py:430/449/480）：只有
+# 「正在运行」「等待交互结束」算活动任务，「等待」是空闲排期。
+SCHEDULE_ACTIVE_STATUSES = {"正在运行", "等待交互结束"}
 
 
 def _capture_fusion_update_action_if_possible(owner: Any, kind: str, payload: Dict[str, Any], *,
@@ -817,7 +820,7 @@ class UpdateGovernanceMixin:
             try:
                 from app.scheduler import Scheduler
                 for s in (Scheduler().list() or []):
-                    if getattr(s, "status", "") == "正在运行":
+                    if str(getattr(s, "status", "") or "").strip() in SCHEDULE_ACTIVE_STATUSES:
                         running.add(s.id)
             except Exception:
                 pass

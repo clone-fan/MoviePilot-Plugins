@@ -28,7 +28,8 @@ class PluginUninstallMixin:
     def _installed_plugin_canonical_ids() -> List[str]:
         """Return exact installed IDs, preferring the host runtime casing."""
         try:
-            from app.sdk.plugins import PluginManager
+            from ..infrastructure.notice_transport import plugin_manager_class
+            PluginManager = plugin_manager_class()
             from app.db.oper.systemconfig import SystemConfigOper
             from app.schemas.types import SystemConfigKey
         except Exception:
@@ -74,7 +75,8 @@ class PluginUninstallMixin:
             "runtime": False,
         }
         try:
-            from app.sdk.plugins import PluginManager
+            from ..infrastructure.notice_transport import plugin_manager_class
+            PluginManager = plugin_manager_class()
             from app.db.oper.systemconfig import SystemConfigOper
             from app.scheduler import Scheduler
             from app.schemas.types import SystemConfigKey
@@ -417,7 +419,8 @@ class PluginUninstallMixin:
     @staticmethod
     def _get_installed_plugin_ids() -> set:
         try:
-            from app.sdk.plugins import PluginManager
+            from ..infrastructure.notice_transport import plugin_manager_class
+            PluginManager = plugin_manager_class()
             plugins = PluginManager().get_local_plugins() or []
             return {str(getattr(p, 'id', '')).lower() for p in plugins if getattr(p, 'installed', False) and getattr(p, 'id', None)}
         except Exception:

@@ -267,7 +267,8 @@ class MpApiMixin:
     def api_installed_plugins(self) -> Dict[str, Any]:
         """已安装插件列表，供插件卸载下拉选择（排除本插件自身）。"""
         try:
-            from app.sdk.plugins import PluginManager
+            from .notice_transport import plugin_manager_class
+            PluginManager = plugin_manager_class()
             plugins = PluginManager().get_local_plugins() or []
             items = []
             for p in plugins:

@@ -276,7 +276,8 @@ class BackupRestoreService:
             self._require_method(oper, "get", "配置读取")
             self._require_method(oper, "set", "配置写回")
         if any(item.get("config_present") for item in prepared_plugins):
-            from app.sdk.plugins import PluginManager
+            from ..infrastructure.notice_transport import plugin_manager_class
+            PluginManager = plugin_manager_class()
 
             self._require_method(PluginManager(), "delete_plugin_config", "插件配置补偿删除")
         if prepared_plugins:
@@ -464,7 +465,8 @@ class BackupRestoreService:
 
     def _plugin_config_key(self, plugin_id: str) -> str:
         try:
-            from app.sdk.plugins import PluginManager
+            from ..infrastructure.notice_transport import plugin_manager_class
+            PluginManager = plugin_manager_class()
 
             template = str(getattr(PluginManager(), "_config_key", "plugin.%s") or "plugin.%s")
         except Exception:
@@ -554,7 +556,8 @@ class BackupRestoreService:
             raise BackupRestoreError(f"配置复核不一致：{snapshot.get('key')}")
 
     def _restore_plugin_config_snapshot(self, plugin_id: str, snapshot: Mapping[str, Any]) -> None:
-        from app.sdk.plugins import PluginManager
+        from ..infrastructure.notice_transport import plugin_manager_class
+        PluginManager = plugin_manager_class()
         from app.db.oper.systemconfig import SystemConfigOper
 
         oper = SystemConfigOper()
