@@ -1,5 +1,10 @@
 """MoviePilot and Telegram ports for ordinary, source-bound notifications."""
+import inspect
+import threading
 from urllib.parse import urljoin, urlsplit, urlunsplit
+
+
+_RELEASE_ACTION_LOCK = threading.RLock()
 
 
 def field(value, key, default=None):
@@ -8,6 +13,76 @@ def field(value, key, default=None):
 
 def enabled(value):
     return str(value).strip().lower() not in {"false", "0", "no", "off", "none", ""}
+
+
+def notification_channel_chats(conf):
+    """返回通知渠道的会话地址 (chat_id, thread_id) 列表。
+
+    MoviePilot v3.3.5 起把 Telegram 会话地址从 ``config.TELEGRAM_CHAT_ID``
+    迁移到 ``notification_rules``（kind 为 conversation/user 的规则）；旧宿主
+    仍把 TELEGRAM_CHAT_ID 放在 config 里。这里先读规则，读不到再回退旧字段。
+    """
+    config = field(conf, "config", {}) or {}
+    rules = field(conf, "notification_rules", None) or ()
+    targets = []
+    for rule in rules:
+        kind = str(field(rule, "kind", "") or "").strip().lower()
+        target = str(field(rule, "target", "") or "").strip()
+        if kind not in {"conversation", "user"} or not target:
+            continue
+        thread_id = str(field(rule, "thread_id", "") or "").strip()
+        if (target, thread_id) not in targets:
+            targets.append((target, thread_id))
+    if targets:
+        return targets
+    chat = str(field(config, "TELEGRAM_CHAT_ID", "") or "").strip()
+    return [(chat, str(field(config, "TELEGRAM_TOPIC_ID", "") or "").strip())] if chat else []
+
+
+def notification_enabled(conf):
+    """通知开关：v3.3.5+ 有独立 notification_enabled 字段，旧宿主回退 enabled。"""
+    value = field(conf, "notification_enabled", None)
+    if value is not None:
+        return enabled(value)
+    return enabled(field(conf, "enabled", False))
+
+
+def channel_admin_service_available():
+    try:
+        from app.application.messaging.channel.admin import matches_channel_admin
+        return callable(matches_channel_admin)
+    except (ImportError, AttributeError):
+        return False
+
+
+def channel_interaction_enabled(source):
+    """v3.3.5+ 渠道交互开关预检；旧宿主没有该函数时返回 None。"""
+    try:
+        from app.application.notification import channel_interaction_is_enabled
+        from app.schemas.types import NotificationChannel
+        return bool(channel_interaction_is_enabled(NotificationChannel.Telegram, str(source or "")))
+    except Exception:
+        return None
+
+
+def channel_admin_allowed(target, userid, *, source=None):
+    """通道管理员判定：v3.3.5+ 走宿主统一授权，旧宿主回退配置名单。"""
+    try:
+        from app.application.messaging.channel.admin import matches_channel_admin
+    except (ImportError, AttributeError):
+        matches_channel_admin = None
+    if matches_channel_admin is not None:
+        admins = sorted(str(item) for item in (target.get("admins") or ()) if str(item).strip())
+        config = {"TELEGRAM_ADMINS": ",".join(admins), "TELEGRAM_CHAT_ID": str(target.get("chat_id") or "")}
+        try:
+            return bool(matches_channel_admin(
+                "telegram", config, str(userid),
+                source=str(source or target.get("source") or "") or None))
+        except TypeError:
+            pass
+        except Exception:
+            pass
+    return str(userid) in {str(item) for item in (target.get("admins") or ())}
 
 
 def notification_configs():
@@ -33,7 +108,7 @@ def notification_targets(mtype):
     targets = []
     for conf in configs:
         name = str(field(conf, "name", "") or "").strip()
-        if not name or not enabled(field(conf, "enabled", False)):
+        if not name or not enabled(field(conf, "enabled", False)) or not notification_enabled(conf):
             continue
         switches = field(conf, "switchs", []) or []
         if isinstance(switches, str):
@@ -42,19 +117,25 @@ def notification_targets(mtype):
             continue
         config = field(conf, "config", {}) or {}
         channel = str(field(conf, "type", "") or "").lower()
-        chat = str(field(config, "TELEGRAM_CHAT_ID", "") or "").strip()
-        admins = {part.strip() for part in str(field(config, "TELEGRAM_ADMINS", "") or "").split(",") if part.strip().isdigit()}
-        if chat.isdigit() and int(chat) > 0:
-            admins.add(chat)
-        targets.append({"source": name, "type": channel, "chat_id": chat, "admins": admins,
-                        "token": str(field(config, "TELEGRAM_TOKEN", "") or "").strip(),
-                        "api_url": str(field(config, "API_URL", "") or "").strip()})
+        if channel == "telegram":
+            chats = notification_channel_chats(conf) or [("", "")]
+        else:
+            chats = [(str(field(config, "TELEGRAM_CHAT_ID", "") or "").strip(), "")]
+        for chat, thread_id in chats:
+            admins = {part.strip() for part in str(field(config, "TELEGRAM_ADMINS", "") or "").split(",") if part.strip().isdigit()}
+            if chat.isdigit() and int(chat) > 0:
+                admins.add(chat)
+            targets.append({"source": name, "type": channel, "chat_id": chat, "thread_id": thread_id,
+                            "admins": admins,
+                            "token": str(field(config, "TELEGRAM_TOKEN", "") or "").strip(),
+                            "api_url": str(field(config, "API_URL", "") or "").strip()})
     return targets
 
 
 def can_interact(target):
     return (target.get("type") == "telegram" and bool(target.get("token"))
-            and bool(target.get("admins")) and bool(target.get("chat_id")))
+            and bool(target.get("chat_id"))
+            and (bool(target.get("admins")) or channel_admin_service_available()))
 
 
 def enqueue_notice(owner, nonce):
@@ -115,11 +196,6 @@ def telegram_message(owner, target, text, buttons, message_id=None):
 def plugin_manager_class():
     """Resolve the host PluginManager across supported MoviePilot SDK layouts."""
     try:
-        from app.sdk.plugins import PluginManager
-        return PluginManager
-    except ImportError:
-        pass
-    try:
         from app.sdk.plugin.manager import PluginManager
         return PluginManager
     except ImportError:
@@ -161,8 +237,12 @@ def moviepilot_actor_allowed(context, *, target_source=None):
     source = str(context.get("source") or "")
     if not source or target_source == "":
         return False
+    if channel_interaction_enabled(source) is False:
+        return False
     configs = [conf for conf in notification_configs()
-               if str(field(conf, "type", "")).lower() == "telegram" and enabled(field(conf, "enabled", False))]
+               if str(field(conf, "type", "")).lower() == "telegram"
+               and enabled(field(conf, "enabled", False))
+               and field(conf, "interaction_enabled", None) is not False]
     incoming = next((conf for conf in configs if str(field(conf, "name", "")) == source), None)
     target = next((conf for conf in configs if str(field(conf, "name", "")) == (target_source or source)), None)
     if incoming is None or target is None:
@@ -175,11 +255,17 @@ def moviepilot_actor_allowed(context, *, target_source=None):
         incoming_token = str(field(field(incoming, "config", {}) or {}, "TELEGRAM_TOKEN", "") or "").strip()
         if not token or incoming_token != token:
             return False
-    chat = str(field(config, "TELEGRAM_CHAT_ID", "") or "").strip()
+    chats = [chat for chat, _ in notification_channel_chats(target) if chat]
+    original_chat = str(context.get("original_chat_id") or "")
+    if not chats or original_chat not in chats:
+        return False
     admins = {v.strip() for v in str(field(config, "TELEGRAM_ADMINS", "") or "").split(",") if v.strip()}
-    if chat.isdigit() and int(chat) > 0:
-        admins.add(chat)
-    return str(context.get("userid") or "") in admins and str(context.get("original_chat_id")) == chat
+    for chat in chats:
+        if chat.isdigit() and int(chat) > 0:
+            admins.add(chat)
+    target_info = {"source": str(field(target, "name", "") or "") or source,
+                   "chat_id": original_chat, "admins": admins}
+    return channel_admin_allowed(target_info, context.get("userid"), source=target_info["source"])
 
 
 def moviepilot_release_action(step="open", version=""):
@@ -192,7 +278,7 @@ def moviepilot_release_action(step="open", version=""):
     if not ports:
         raise RuntimeError("当前宿主更新接口不可用")
     manager, control = ports
-    with manager._lock:
+    with _RELEASE_ACTION_LOCK:
         status = manager.get_status().model_dump()
         if step in {"open", "check"}:
             if status.get("state") not in {"downloading", "ready", "installing"}:
@@ -205,7 +291,7 @@ def moviepilot_release_action(step="open", version=""):
             if not control.can_restart():
                 return False, "当前运行环境不支持宿主受管更新。", status
             if step == "download":
-                if status.get("state") != "available" or not status.get("can_update"):
+                if status.get("state") not in {"available", "failed"} or not status.get("can_update"):
                     return False, "更新状态已变化，请重新检查后确认下载。", status
                 status = manager.start_download().model_dump()
             else:
@@ -244,62 +330,57 @@ def moviepilot_update_available():
         return False
 
 
+def _accepts_keyword(func, name):
+    """宿主方法是否接受某关键字参数（v3.3.5 新增 original_chat_id）。"""
+    try:
+        parameters = inspect.signature(func).parameters
+    except (TypeError, ValueError):
+        return False
+    return name in parameters or any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD for parameter in parameters.values())
+
+
+def _update_request_registered(manager, request_id, user_id, channel, source, original_chat_id):
+    """按宿主版本支持的参数核对更新会话确实登记成功；没有 get_by_id 时不做判断。"""
+    lookup = getattr(manager, "get_by_id", None)
+    if not callable(lookup):
+        return True
+    try:
+        parameters = inspect.signature(lookup).parameters
+    except (TypeError, ValueError):
+        parameters = {}
+    try:
+        if "chat_id" in parameters:
+            return lookup(request_id, user_id, channel, source, original_chat_id) is not None
+        return lookup(request_id, user_id) is not None
+    except TypeError:
+        return lookup(request_id, user_id) is not None
+
+
 def start_moviepilot_update(context):
     from app.application.messaging.update import update_interaction_manager
     from app.chain.system import SystemChain
     from app.schemas.types import NotificationChannel
     channel = NotificationChannel.Telegram
-    request = update_interaction_manager.create_or_replace(
-        user_id=context["userid"], command="/update", channel=channel,
-        source=context["source"], username=None)
+    user_id = context["userid"]
+    source = context["source"]
+    original_chat_id = context["original_chat_id"]
+    kwargs = {"user_id": user_id, "command": "/update", "channel": channel,
+              "source": source, "username": None}
+    # v3.3.5 起交互会话按完整会话地址（含 original_chat_id）建索引；旧宿主
+    # 的 create_or_replace 不接受该参数，必须探测后再传，避免旧宿主直接报错。
+    if _accepts_keyword(update_interaction_manager.create_or_replace, "original_chat_id"):
+        kwargs["original_chat_id"] = original_chat_id
+    request = update_interaction_manager.create_or_replace(**kwargs)
+    # 宿主回调在找不到会话时也会回「升级交互已失效」并返回 True，不能只看返回值：
+    # 先确认会话真的登记成功，未登记就不进入回调（避免谎报已进入更新流程）。
+    if not _update_request_registered(update_interaction_manager, request.request_id,
+                                      user_id, channel, source, original_chat_id):
+        return False
     return SystemChain().handle_update_callback_interaction(
         callback_data=f"update:{request.request_id}:refresh", channel=channel,
-        source=context["source"], userid=context["userid"], username=None,
-        original_message_id=context["original_message_id"], original_chat_id=context["original_chat_id"])
-
-
-def moviepilot_auto_anchor(owner):
-    """Pick the Telegram admin used to anchor the host update interaction."""
-    mtype = owner._notification_type(getattr(owner, "_mp_update_notify_type", "Plugin"))
-    for target in notification_targets(mtype):
-        if target.get("type") != "telegram":
-            continue
-        admins = sorted(str(item) for item in (target.get("admins") or []) if str(item).strip())
-        if admins and target.get("chat_id"):
-            return target, admins[0]
-    return None, ""
-
-
-def start_moviepilot_release_download(owner):
-    """Start the host's official release download.
-
-    Installation and restart stay user-confirmed: the host exposes progress only
-    inside its own interaction session, so Signal cannot safely confirm readiness.
-    Returns (started, message); any failure degrades to the manual flow.
-    """
-    if not moviepilot_update_available():
-        return False, "当前宿主未提供插件可用的更新交互入口，已改为通知后手动更新"
-    target, userid = moviepilot_auto_anchor(owner)
-    if not target or not userid:
-        return False, "未找到可用的 Telegram 管理员，无法自动开始下载"
-    try:
-        from app.application.messaging.update import update_interaction_manager
-        from app.chain.system import SystemChain
-        from app.schemas.types import NotificationChannel
-        channel = NotificationChannel.Telegram
-        request = update_interaction_manager.create_or_replace(
-            user_id=userid, command="/update", channel=channel,
-            source=target["source"], username=None)
-        chain = SystemChain()
-        payload = {"channel": channel, "source": target["source"], "userid": userid,
-                   "username": None, "original_message_id": None, "original_chat_id": None}
-        chain.handle_update_callback_interaction(
-            callback_data=f"update:{request.request_id}:refresh", **payload)
-        chain.handle_update_callback_interaction(
-            callback_data=f"update:{request.request_id}:download", **payload)
-        return True, "已自动开始下载更新包，下载完成后请在通知里确认重启"
-    except Exception:
-        return False, "当前宿主自动更新入口不可用，已改为通知后手动更新"
+        source=source, userid=user_id, username=None,
+        original_message_id=context["original_message_id"], original_chat_id=original_chat_id)
 
 
 def moviepilot_url():

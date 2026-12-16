@@ -261,7 +261,8 @@ class NoticeActionsMixin:
                 if not record or channel != "telegram" or not self._notice_allowed(record["kind"]):
                     return False
                 target = self._notice_target(record)
-                if (not target or str(info.get("userid")) not in target["admins"]
+                if (not target or not notice_transport.channel_admin_allowed(
+                        target, info.get("userid"), source=record["source"])
                         or str(info.get("source")) != record["source"]
                         or str(info.get("original_chat_id")) != record["chat_id"]
                         or str(info.get("original_message_id")) != str(record.get("message_id"))

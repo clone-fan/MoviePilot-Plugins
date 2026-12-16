@@ -342,8 +342,8 @@ class FusionReportMixin:
     def _build_fusion_report_message(self, preview: bool = False) -> str:
         return self._build_fusion_report_content(preview=preview)
 
-    def _resolve_fusion_telegram_config(self) -> Tuple[str, str, str]:
-        """解析融合卡要用的 Telegram 凭据，并给出可用于卡片状态提示的来源说明。"""
+    def _resolve_fusion_telegram_target(self) -> Dict[str, str]:
+        """解析融合卡实际发送目标：凭据、来源说明，以及供按钮鉴权使用的渠道名称。"""
         selected = str(getattr(self, "_fusion_notify_channel", "") or "").strip()
         if selected:
             channel = next(
@@ -351,16 +351,44 @@ class FusionReportMixin:
                 None,
             )
             if channel and channel["usable"]:
-                return channel["token"], channel["chat_id"], f"指定通知渠道：{channel['name']}"
+                return {
+                    "token": channel["token"],
+                    "chat_id": channel["chat_id"],
+                    "label": f"指定通知渠道：{channel['name']}",
+                    "channel_name": str(channel["name"] or ""),
+                }
             reason = (channel or {}).get("reason") or "渠道已删除"
-            token, chat_id, name = self._find_moviepilot_telegram_config(self._fusion_notify_msgtype)
+            token, chat_id, name = self._find_moviepilot_telegram_config(
+                getattr(self, "_fusion_notify_msgtype", "Plugin")
+            )
             if token and chat_id:
-                return token, chat_id, f"所选渠道不可用（{reason}），已回退：{name or 'Telegram'}"
-            return "", "", ""
-        global_token, global_chat_id, name = self._find_moviepilot_telegram_config(self._fusion_notify_msgtype)
-        if global_token and global_chat_id:
-            return global_token, global_chat_id, f"复用 MoviePilot 通知渠道：{name or 'Telegram'}"
-        return "", "", ""
+                return {
+                    "token": token,
+                    "chat_id": chat_id,
+                    "label": f"所选渠道不可用（{reason}），已回退：{name or 'Telegram'}",
+                    "channel_name": str(name or ""),
+                }
+            return {"token": "", "chat_id": "", "label": "", "channel_name": ""}
+        token, chat_id, name = self._find_moviepilot_telegram_config(
+            getattr(self, "_fusion_notify_msgtype", "Plugin")
+        )
+        if token and chat_id:
+            return {
+                "token": token,
+                "chat_id": chat_id,
+                "label": f"复用 MoviePilot 通知渠道：{name or 'Telegram'}",
+                "channel_name": str(name or ""),
+            }
+        return {"token": "", "chat_id": "", "label": "", "channel_name": ""}
+
+    def _resolve_fusion_telegram_config(self) -> Tuple[str, str, str]:
+        """解析融合卡要用的 Telegram 凭据，并给出可用于卡片状态提示的来源说明。"""
+        target = self._resolve_fusion_telegram_target()
+        return target["token"], target["chat_id"], target["label"]
+
+    def _fusion_actor_channel_name(self) -> str:
+        """卡片按钮鉴权使用的目标渠道名，必须与卡片实际发送渠道一致。"""
+        return str(self._resolve_fusion_telegram_target().get("channel_name") or "")
 
     @staticmethod
     def _dict_or_attr(value: Any, key: str, default: Any = None) -> Any:
@@ -384,12 +412,19 @@ class FusionReportMixin:
             name = str(self._dict_or_attr(item, "name", "") or "").strip() or cid or "未命名渠道"
             config = self._dict_or_attr(item, "config", {}) or {}
             token = str(self._dict_or_attr(config, "TELEGRAM_TOKEN", "") or "").strip()
-            chat_id = str(self._dict_or_attr(config, "TELEGRAM_CHAT_ID", "") or "").strip()
+            chat_values = notice_transport.notification_channel_chats(item)
+            chat_id = str(chat_values[0][0]) if len(chat_values) == 1 else ""
             enabled = self._dict_or_attr(item, "enabled", True)
-            if enabled is False or str(enabled).strip().lower() in {"false", "0", "no", "off"}:
+            notification_enabled = self._dict_or_attr(item, "notification_enabled", None)
+            if notification_enabled is not None and (
+                    notification_enabled is False or str(notification_enabled).strip().lower() in {"false", "0", "no", "off"}):
+                usable, reason = False, "渠道未开启通知"
+            elif enabled is False or str(enabled).strip().lower() in {"false", "0", "no", "off"}:
                 usable, reason = False, "渠道已停用"
             elif ntype != "telegram":
                 usable, reason = False, f"不是 Telegram 渠道（{ntype or '未知类型'}），发不了带按钮的卡片"
+            elif len(chat_values) > 1:
+                usable, reason = False, "该渠道有多个会话目标，无法确定融合卡发送会话"
             elif not token or not chat_id:
                 usable, reason = False, "未填写 Bot Token 或 Chat ID"
             else:

@@ -168,7 +168,7 @@ class TgConsoleCallbackMixin:
             identity = {"userid": user_id, "source": callback.get("source"),
                         "channel": callback.get("channel"),
                         "original_chat_id": callback.get("original_chat_id") or (callback.get("message") or {}).get("chat", {}).get("id")}
-            _, _, source = self._find_moviepilot_telegram_config(getattr(self, "_fusion_notify_msgtype", "Plugin"))
+            source = self._fusion_actor_channel_name()
             if not self._notice_moviepilot_actor_allowed(identity, target_source=source):
                 self._tg_console_answer_callback(str(callback.get("id") or ""), "仅当前通知通道的管理员可操作")
                 return False
@@ -333,7 +333,7 @@ class TgConsoleCallbackMixin:
         identity = {"userid": user_id, "source": callback.get("source"), "channel": callback.get("channel"),
                     "original_chat_id": callback.get("original_chat_id") or (callback.get("message") or {}).get("chat", {}).get("id")}
         message_id = callback.get("original_message_id") or (callback.get("message") or {}).get("message_id")
-        _, _, source = self._find_moviepilot_telegram_config(getattr(self, "_fusion_notify_msgtype", "Plugin"))
+        source = self._fusion_actor_channel_name()
         if (not self._notice_moviepilot_actor_allowed(identity, target_source=source)
                 or str(message_id) != str(state.get("message_id"))):
             return False

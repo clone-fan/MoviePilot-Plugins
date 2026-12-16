@@ -3,7 +3,7 @@
     "name": "媒体融合 Signal",
     "description": "通知汇报、数据监控、下载管理、系统维护、插件卸载，你要的全在里面。",
     "labels": "MoviePilot,媒体融合,Signal,通知汇报,数据监控,下载管理,系统维护,插件卸载,每日汇报,TG融合汇报卡,订阅追新,站点统计,健康巡查,日志清理,自动备份,更新检查,自动删种,媒体通知",
-    "version": "3.3.0",
+    "version": "3.3.1",
     "icon": "https://raw.githubusercontent.com/clone-fan/MoviePilot-Plugins/main/icons/signal.png",
     "author": "wenking",
     "author_url": "https://github.com/clone-fan",
@@ -11,6 +11,7 @@
     "system_version": ">=3.0.0",
     "release": true,
     "history": {
+      "v3.3.1": "MoviePilot v3.3.5 适配修复：渠道 chat_id 迁入 notification_rules 兼容、更新交互 original_chat_id 兼容与登记校验、通知/交互开关与宿主管理员授权、更新动作自持锁与 failed 重试、死代码清理；修复 3.3.0 指定渠道按钮鉴权（H-1）",
       "v3.3.0": "融合通知支持指定发送渠道：可固定发到某个 Telegram 渠道，留空仍自动匹配，渠道不可用时回退并标注原因",
       "v3.2.5": "融合卡第二轮复核回归修补：重置清空不被通知并集捞回、跨天不继承昨天通知、页签补建保留回调游标、任务结果 text 打码",
       "v3.2.4": "通知与任务结果文案统一打码（融合事件、栏目刷新、动作执行返回值），关闭剩余明文 Token 落盘口",
