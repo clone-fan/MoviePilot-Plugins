@@ -3,7 +3,7 @@
     "name": "媒体融合 Signal",
     "description": "通知汇报、数据监控、下载管理、系统维护、插件卸载，你要的全在里面。",
     "labels": "MoviePilot,媒体融合,Signal,通知汇报,数据监控,下载管理,系统维护,插件卸载,每日汇报,TG融合汇报卡,订阅追新,站点统计,健康巡查,日志清理,自动备份,更新检查,自动删种,媒体通知",
-    "version": "3.4.1",
+    "version": "3.4.2",
     "icon": "https://raw.githubusercontent.com/clone-fan/MoviePilot-Plugins/main/icons/signal.png",
     "author": "wenking",
     "author_url": "https://github.com/clone-fan",
@@ -11,6 +11,7 @@
     "system_version": ">=3.3.6",
     "release": true,
     "history": {
+      "v3.4.2": "MoviePilot App 适配修复：配置页保存改用宿主标准保存事件（App 里点保存不再没反应）、数据请求按当前插件实例 ID 发起（克隆实例不再错连原插件）、共享宿主 Vuetify 界面库（主题和组件加载更稳）；同时补上返回键不误退、App 文件选择器选备份、宿主可隐藏仪表盘设置按钮等 6 处适配。",
       "v3.4.1": "撤销 3.4.0 旧宿主兼容退路：删除 sdk_available 能力检测与 try-except 回退，system_version 提到 >=3.3.6",
       "v3.4.0": "接入 MoviePilot 通知 SDK（v3.3.6+）：get_notification_types 声明 14 类通知 + post_message 自动带 notice_type（旧宿主自动回退）",
       "v3.3.2": "收尾小修：调度器「等待交互结束」视为活动状态；9 处不存在的 app.sdk.plugins 引用改用 plugin_manager_class()",

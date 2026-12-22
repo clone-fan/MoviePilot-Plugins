@@ -1,7 +1,7 @@
 import { importShared } from './__federation_fn_import-JrT3xvdd.js';
-import { aG as mdiShieldCheckOutline, bl as mdiFilterOutline, bB as mdiCogOutline, b4 as mdiLinkVariant, c7 as mdiChevronDown, am as _export_sfc, c4 as mdiAlertOutline, bu as mdiDeleteOutline, aX as mdiPlay, ao as mdiWeight, aC as mdiSignal, aF as mdiShieldHalfFull, aK as mdiSendOutline, aY as mdiPercent, aZ as mdiPencilOutline, b7 as mdiLayersOutline, c3 as mdiAlphaMBoxOutline, c5 as mdiAlertCircleOutline, ba as mdiHeartPulse, ax as mdiTelevision, bS as mdiCardAccountDetailsOutline, b$ as mdiBackupRestore, b9 as mdiHistory, aS as mdiPuzzleOutline, aU as mdiPuzzle, bs as mdiDownload, bX as mdiBellOutline, b_ as mdiBell, c8 as mdiShieldRemoveOutline, c9 as mdiEyeOutline, aW as mdiPlusCircleOutline, by as mdiCubeOutline, bC as mdiCodeTags, bv as mdiDatabaseOutline, bD as mdiCloudUploadOutline, aE as mdiShieldOutline, bp as mdiDownloadOutline, aB as mdiSync, bU as mdiBroom, aO as mdiRocketLaunchOutline, bh as mdiFolderOutline, b3 as mdiLockCheckOutline, bA as mdiContentCopy, c6 as mdiAccountOutline, ap as mdiWeb, bH as mdiCloudOutline, b2 as mdiLockOutline, az as mdiTagOutline, au as mdiTimerOutline, aL as mdiScaleBalance, bb as mdiHarddisk, bc as mdiGauge, bQ as mdiChartBar, a$ as mdiMovieOpenOutline, be as mdiFormatListChecks, aJ as mdiServer, bo as mdiEmailOutline, bd as mdiFormatListNumbered, bT as mdiCalendarClock, aV as mdiPowerStandby, as as mdiUpdate, bn as mdiFileDocumentRemoveOutline, c2 as mdiArchiveArrowUpOutline, c0 as mdiAutoFix, aA as mdiTagMultipleOutline, bt as mdiDeleteSweepOutline, bW as mdiBellRingOutline, aw as mdiTelevisionPlay, aQ as mdiPuzzleRemoveOutline, bq as mdiDownloadNetworkOutline, bP as mdiChartLine, b1 as mdiMessageBadgeOutline } from './mdi-DveizHBi.js';
+import { s as mdiShieldCheckOutline, a8 as mdiFilterOutline, ao as mdiCogOutline, S as mdiLinkVariant, aW as mdiChevronDown, _ as _export_sfc, aT as mdiAlertOutline, ah as mdiDeleteOutline, J as mdiPlay, m as mdiWeight, o as mdiSignal, r as mdiShieldHalfFull, w as mdiSendOutline, K as mdiPercent, L as mdiPencilOutline, V as mdiLayersOutline, aS as mdiAlphaMBoxOutline, aU as mdiAlertCircleOutline, Y as mdiHeartPulse, i as mdiTelevision, aF as mdiCardAccountDetailsOutline, aO as mdiBackupRestore, X as mdiHistory, E as mdiPuzzleOutline, G as mdiPuzzle, af as mdiDownload, aK as mdiBellOutline, aN as mdiBell, aX as mdiShieldRemoveOutline, aY as mdiEyeOutline, I as mdiPlusCircleOutline, al as mdiCubeOutline, ap as mdiCodeTags, ai as mdiDatabaseOutline, aq as mdiCloudUploadOutline, q as mdiShieldOutline, ac as mdiDownloadOutline, n as mdiSync, aH as mdiBroom, A as mdiRocketLaunchOutline, a4 as mdiFolderOutline, R as mdiLockCheckOutline, an as mdiContentCopy, aV as mdiAccountOutline, a as mdiWeb, au as mdiCloudOutline, Q as mdiLockOutline, k as mdiTagOutline, f as mdiTimerOutline, x as mdiScaleBalance, Z as mdiHarddisk, $ as mdiGauge, aD as mdiChartBar, N as mdiMovieOpenOutline, a1 as mdiFormatListChecks, v as mdiServer, ab as mdiEmailOutline, a0 as mdiFormatListNumbered, aG as mdiCalendarClock, H as mdiPowerStandby, d as mdiUpdate, aa as mdiFileDocumentRemoveOutline, aR as mdiArchiveArrowUpOutline, aP as mdiAutoFix, l as mdiTagMultipleOutline, ag as mdiDeleteSweepOutline, aJ as mdiBellRingOutline, h as mdiTelevisionPlay, C as mdiPuzzleRemoveOutline, ad as mdiDownloadNetworkOutline, aC as mdiChartLine, P as mdiMessageBadgeOutline } from './mdi-C-DzJKW5.js';
 import { c as configSchemaFields, i as isConfigFieldVisible, n as normalizeConfigOption, d as defaults, p as pluginAutoInstallScopeValues, s as serializeConfigSavePayload, b as buildConfigSavePayload, e as emitConfigSaved, a as normalizeCurrentConfig, f as resolveBackupDatabaseEnabled, D as DEFAULT_DLTAG_CRON, g as dltagDeleteStrategyItems, h as dltagTaskItems, j as subfillDetailItems, k as siteStatRangeItems, l as seedActionsItems, m as notificationTypeItems, o as msgGroupItems, q as pluginUpdateModeItems, t as pluginAutoInstallScopeItems, u as marketUpdateStrategies, v as mpUpdateTypes, w as mpUpdateModeItems, x as messageTypeItems, y as marketUpdateModeItems, z as marketNotifyItems, A as healthStorageTargets, B as healthDirectoryTargets, C as healthDatabaseTargets, E as healthCheckItems, F as keepCountPresets } from './save-payload-COK3uaVH.js';
-import { g as getPluginApi, D as DEFAULT_PLUGIN_API_TIMEOUT_MS, r as resolvePluginApi, w as withTimeout, a as getActionForSurface, A as ACTION_OPERATION_MODE, u as useAgentOpsTheme, b as useBackupRestore, c as useConfigActionRunner, d as getActionsForSurface, e as ActionOperationPanel, B as BackupRestoreOperationContent, f as actionRefreshes } from './BackupRestoreOperationContent-BYWDHpjj.js';
+import { g as getPluginApi, D as DEFAULT_PLUGIN_API_TIMEOUT_MS, r as resolvePluginApi, w as withTimeout, a as getActionForSurface, A as ACTION_OPERATION_MODE, u as useAgentOpsTheme, b as useBackupRestore, c as useConfigActionRunner, d as getActionsForSurface, e as ActionOperationPanel, B as BackupRestoreOperationContent, f as actionRefreshes } from './BackupRestoreOperationContent-DXHxgPBC.js';
 
 const {resolveComponent:_resolveComponent$4,createVNode:_createVNode$k,createElementVNode:_createElementVNode$d,toDisplayString:_toDisplayString$d,openBlock:_openBlock$s,createElementBlock:_createElementBlock$p,createCommentVNode:_createCommentVNode$c,renderSlot:_renderSlot$e,normalizeClass:_normalizeClass$a} = await importShared('vue');
 
@@ -3322,14 +3322,14 @@ const {ref: ref$5} = await importShared('vue');
 
 // 远程数据加载 — 插件列表 / TG 控制台 / 插件市场 / 下载器 / 媒体服务器
 // 入参：api(MP 插件 API 句柄)
-function useDataLoader(api) {
+function useDataLoader(api, pluginId = 'Signal') {
   // 已安装插件列表（插件卸载用）
   const installedPlugins = ref$5([]);
   const installedLoading = ref$5(false);
   async function loadInstalledPlugins({ throwOnError = false } = {}) {
     installedLoading.value = true;
     try {
-      const res = await getPluginApi(api, 'installed_plugins');
+      const res = await getPluginApi(api, 'installed_plugins', pluginId);
       installedPlugins.value = Array.isArray(res) ? res : (res?.data || []);
       return { ok: true, data: installedPlugins.value }
     } catch (error) {
@@ -3347,7 +3347,7 @@ function useDataLoader(api) {
   async function loadTgConsoleStatus() {
     tgConsoleLoading.value = true;
     try {
-      const res = await getPluginApi(api, 'tg_console_status');
+      const res = await getPluginApi(api, 'tg_console_status', pluginId);
       const status = res?.data || res || {};
       tgConsoleStatus.value = status && typeof status === 'object' ? { ...status } : {};
     } catch (err) {
@@ -3363,7 +3363,7 @@ function useDataLoader(api) {
   async function loadPluginMarkets() {
     marketsLoading.value = true;
     try {
-      const res = await getPluginApi(api, 'plugin_markets');
+      const res = await getPluginApi(api, 'plugin_markets', pluginId);
       pluginMarkets.value = Array.isArray(res) ? res : (res?.data || []);
     } catch {
       pluginMarkets.value = [];
@@ -3378,7 +3378,7 @@ function useDataLoader(api) {
   async function loadNotificationChannels() {
     notificationChannelsLoading.value = true;
     try {
-      const res = await getPluginApi(api, 'notification_channels');
+      const res = await getPluginApi(api, 'notification_channels', pluginId);
       notificationChannels.value = Array.isArray(res) ? res : (res?.data || []);
     } catch {
       notificationChannels.value = [];
@@ -3393,7 +3393,7 @@ function useDataLoader(api) {
   async function loadDownloaders() {
     downloadersLoading.value = true;
     try {
-      const res = await getPluginApi(api, 'downloaders');
+      const res = await getPluginApi(api, 'downloaders', pluginId);
       downloaderOptions.value = Array.isArray(res) ? res : (res?.data || []);
     } catch {
       downloaderOptions.value = [];
@@ -3408,7 +3408,7 @@ function useDataLoader(api) {
   async function loadMediaservers() {
     mediaserversLoading.value = true;
     try {
-      const res = await getPluginApi(api, 'mediaservers');
+      const res = await getPluginApi(api, 'mediaservers', pluginId);
       mediaserverOptions.value = Array.isArray(res) ? res : (res?.data || []);
     } catch {
       mediaserverOptions.value = [];
@@ -3543,6 +3543,7 @@ function useConfigLifecycle({
   api,
   pluginId,
   emit,
+  hostSave = false,
   validateSave,
   onValidationError,
   saveTimeoutMs = DEFAULT_PLUGIN_API_TIMEOUT_MS,
@@ -3592,13 +3593,19 @@ function useConfigLifecycle({
     const signature = payloadSignature(payload);
     const generation = ++saveGeneration;
     const request = (async () => {
-      const apiClient = resolvePluginApi(api);
-      if (apiClient?.put) {
-        await withTimeout(apiClient.put(`plugin/${pluginId}`, payload), `plugin/${pluginId}`, saveTimeoutMs);
-      } else if (typeof apiClient === 'function') {
-        await withTimeout(apiClient({ method: 'put', url: `plugin/${pluginId}`, data: payload }), `plugin/${pluginId}`, saveTimeoutMs);
+      if (hostSave) {
+        // MoviePilot Web 的 PluginConfigDialog 与 MoviePilot-App 的本地插件壳
+        // 都监听组件的 save 事件并自行 PUT 完整配置。此时不要再重复提交。
+        emit('save', payload);
       } else {
-        throw new Error('MoviePilot 插件 API 未就绪')
+        const apiClient = resolvePluginApi(api);
+        if (apiClient?.put) {
+          await withTimeout(apiClient.put(`plugin/${pluginId}`, payload), `plugin/${pluginId}`, saveTimeoutMs);
+        } else if (typeof apiClient === 'function') {
+          await withTimeout(apiClient({ method: 'put', url: `plugin/${pluginId}`, data: payload }), `plugin/${pluginId}`, saveTimeoutMs);
+        } else {
+          throw new Error('MoviePilot 插件 API 未就绪')
+        }
       }
       if (generation !== saveGeneration) throw new Error('配置保存响应已过期，请重试')
       replaceReactive(savedSnapshot, payload);
@@ -4235,7 +4242,7 @@ const _hoisted_42 = ["data-tone"];
 const _hoisted_43 = { class: "aoa-config-action-strip-buttons" };
 const _hoisted_44 = ["data-dirty", "disabled", "aria-busy"];
 
-const {ref: ref$1,computed,onMounted: onMounted$1,onBeforeUnmount,defineComponent,h,watch: watch$1,toRef} = await importShared('vue');
+const {ref: ref$1,computed,onMounted: onMounted$1,onBeforeUnmount,defineComponent,h,watch: watch$1,toRef,getCurrentInstance: getCurrentInstance$1} = await importShared('vue');
 
 const faShieldHalvedPath = 'M256 0c4.6 0 9.2 1 13.4 2.9L457.7 82.8c22 9.3 38.4 31 38.3 57.2c-.5 99.2-41.3 280.7-213.6 363.2c-16.7 8-36.1 8-52.8 0C57.3 420.7 16.5 239.2 16 140c-.1-26.2 16.3-47.9 38.3-57.2L242.7 2.9C246.8 1 251.4 0 256 0zm0 66.8V444.8C394 378 431.1 230.1 432 141.4L256 66.8l0 0z';
 const faGaugePath = 'M0 256a256 256 0 1 1 512 0A256 256 0 1 1 0 256zm320 96c0-26.9-16.5-49.9-40-59.3V88c0-13.3-10.7-24-24-24s-24 10.7-24 24V292.7c-23.5 9.5-40 32.5-40 59.3c0 35.3 28.7 64 64 64s64-28.7 64-64zM144 176a32 32 0 1 0 0-64 32 32 0 1 0 0 64zm-16 80a32 32 0 1 0 -64 0 32 32 0 1 0 64 0zm288 32a32 32 0 1 0 0-64 32 32 0 1 0 0 64zM400 144a32 32 0 1 0 -64 0 32 32 0 1 0 64 0z';
@@ -4260,6 +4267,7 @@ const _sfc_main$1 = {
   api: { type: [Object, Function], default: null },
   initialConfig: { type: Object, default: () => ({}) },
   pluginId: { type: String, default: 'Signal' },
+  hostSdk: { type: Object, default: null },
   configRecordState: {
     type: String,
     default: 'unknown',
@@ -4271,9 +4279,10 @@ const _sfc_main$1 = {
     validator: value => ['loading', 'ready', 'error'].includes(value),
   },
   configLoadError: { type: String, default: '' },
+  saveToHost: { type: Boolean, default: null },
 },
-  emits: ['saved', 'close', 'switch', 'retry-load'],
-  setup(__props, { emit: __emit }) {
+  emits: ['saved', 'save', 'close', 'switch', 'retry-load'],
+  setup(__props, { expose: __expose, emit: __emit }) {
 
 const iconPaths = {
   'mdi-cog-outline': mdiCogOutline,
@@ -4363,6 +4372,10 @@ const props = __props;
 const apiHandle = toRef(props, 'api');
 const emit = __emit;
 const configInstanceId = `signal-config-${++configInstanceSequence}`;
+const instance = getCurrentInstance$1();
+const hostSaveEnabled = props.saveToHost === null
+  ? typeof instance?.vnode?.props?.onSave === 'function'
+  : Boolean(props.saveToHost);
 const { rootThemeClass } = useAgentOpsTheme();
 const configLoadReady = computed(() => props.configLoadState === 'ready');
 const configLoadBusy = computed(() => props.configLoadState === 'loading');
@@ -4385,6 +4398,7 @@ const lifecycle = useConfigLifecycle({
   api: apiHandle,
   pluginId: props.pluginId,
   emit,
+  hostSave: hostSaveEnabled,
   validateSave: () => !configSaveValidationMessage(),
   onValidationError: () => {
     action.ok = false;
@@ -4392,7 +4406,11 @@ const lifecycle = useConfigLifecycle({
   },
 });
 const { form, isDirty, saveConfig } = lifecycle;
-const backupRestore = useBackupRestore(apiHandle, { pluginEnabled: () => form.enabled !== false });
+const backupRestore = useBackupRestore(apiHandle, {
+  pluginEnabled: () => form.enabled !== false,
+  pluginId: () => props.pluginId,
+  hostSdk: () => props.hostSdk,
+});
 const subfillRulesValid = computed(() => {
   if (!form.subfill_category_enabled) return true
   const rules = parseSubfillRules(form.subfill_category_confs);
@@ -4461,7 +4479,7 @@ const {
   downloaderOptions, loadDownloaders,
   mediaserverOptions, loadMediaservers,
   notificationChannels, loadNotificationChannels,
-} = useDataLoader(apiHandle);
+} = useDataLoader(apiHandle, () => props.pluginId);
 
 const replicaItemSources = computed(() => ({
   downloaderOptions: downloaderOptions.value,
@@ -4493,7 +4511,7 @@ const replicaItemSources = computed(() => ({
 const {
   action, actionRunning, notificationLockedByFusion,
   getActionAvailability, actionDisabledMessage, isActionRunning, runningActionIds, clearActionMessage, runAction,
-} = useConfigActionRunner(form, apiHandle, installedPlugins, loadInstalledPlugins);
+} = useConfigActionRunner(form, apiHandle, installedPlugins, loadInstalledPlugins, () => props.pluginId);
 const {
   actionOperationPortalStyle,
   actionOperationState,
@@ -5086,9 +5104,23 @@ async function loadRemoteData() {
   ]);
 }
 
+let offHostBack = null;
+function handleHostBack() {
+  if (!actionOperationSpec.value) return false
+  if (actionOperationState.value !== 'running') cancelActionOperationPanel();
+  return true
+}
+function bindHostBack() {
+  const navigation = props.hostSdk?.navigation;
+  if (offHostBack || typeof navigation?.onBack !== 'function') return
+  const dispose = navigation.onBack(handleHostBack);
+  if (typeof dispose === 'function') offHostBack = dispose;
+}
+
 onMounted$1(() => {
   bindDialogScrollHost();
   revealActiveCategories('auto');
+  bindHostBack();
   loadRemoteData();
 });
 
@@ -5096,12 +5128,22 @@ watch$1(apiHandle, (api, previousApi) => {
   if (api && api !== previousApi) loadRemoteData();
 });
 
+watch$1(() => props.hostSdk, () => {
+  if (typeof offHostBack === 'function') offHostBack();
+  offHostBack = null;
+  bindHostBack();
+});
+
 onBeforeUnmount(() => {
+  if (typeof offHostBack === 'function') offHostBack();
+  offHostBack = null;
   dialogScrollHost?.classList.remove('aoa-config-scroll-host');
   dialogSurfaceHost?.classList.remove('aoa-config-single-surface-host');
   dialogScrollHost = null;
   dialogSurfaceHost = null;
 });
+
+__expose({ onBack: handleHostBack });
 
 return (_ctx, _cache) => {
   return (_openBlock$1(), _createElementBlock("div", {
@@ -5794,7 +5836,7 @@ return (_ctx, _cache) => {
 const {openBlock:_openBlock,createBlock:_createBlock} = await importShared('vue');
 
 
-const {onMounted,ref,watch} = await importShared('vue');
+const {getCurrentInstance,onMounted,ref,watch} = await importShared('vue');
 
 
 const _sfc_main = {
@@ -5803,14 +5845,17 @@ const _sfc_main = {
   api: { type: [Object, Function], default: null },
   initialConfig: { type: Object, default: () => ({}) },
   pluginId: { type: String, default: 'Signal' },
+  hostSdk: { type: Object, default: null },
   configRecordState: { type: String, default: null },
 },
-  emits: ['saved', 'close', 'switch'],
+  emits: ['saved', 'save', 'close', 'switch'],
   setup(__props, { emit: __emit }) {
 
 const props = __props;
 
 const emit = __emit;
+const instance = getCurrentInstance();
+const hostHandlesSave = typeof instance?.vnode?.props?.onSave === 'function';
 const recordStates = new Set(['unknown', 'absent', 'present']);
 const explicitRecordState = value => recordStates.has(value) ? value : null;
 const canLoadConfig = () => typeof props.api?.get === 'function';
@@ -5867,16 +5912,19 @@ onMounted(loadConfig);
 return (_ctx, _cache) => {
   return (_openBlock(), _createBlock(_sfc_main$1, {
     api: __props.api,
+    "host-sdk": __props.hostSdk,
     "initial-config": loadedConfig.value,
     "plugin-id": __props.pluginId,
     "config-record-state": recordState.value,
     "config-load-state": loadState.value,
     "config-load-error": loadError.value,
+    "save-to-host": hostHandlesSave,
     onSaved: _cache[0] || (_cache[0] = value => emit('saved', value)),
-    onClose: _cache[1] || (_cache[1] = $event => (emit('close'))),
-    onSwitch: _cache[2] || (_cache[2] = $event => (emit('switch'))),
+    onSave: _cache[1] || (_cache[1] = value => emit('save', value)),
+    onClose: _cache[2] || (_cache[2] = $event => (emit('close'))),
+    onSwitch: _cache[3] || (_cache[3] = $event => (emit('switch'))),
     onRetryLoad: loadConfig
-  }, null, 8, ["api", "initial-config", "plugin-id", "config-record-state", "config-load-state", "config-load-error"]))
+  }, null, 8, ["api", "host-sdk", "initial-config", "plugin-id", "config-record-state", "config-load-state", "config-load-error"]))
 }
 }
 

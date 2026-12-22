@@ -40,7 +40,7 @@ class Signal(_notice_actions.NoticeActionsMixin, _notice_render.NoticeRenderMixi
 
     # The official market gate reads this literal from the class body of
     # __init__.py, so it cannot live only on RuntimeStateMixin.
-    plugin_version = "3.4.1"
+    plugin_version = "3.4.2"
 
     @eventmanager.register(EventType.PluginAction)
     def handle_command(self, event: Event = None):

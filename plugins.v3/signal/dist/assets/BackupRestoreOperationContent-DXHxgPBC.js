@@ -1,5 +1,5 @@
 import { importShared } from './__federation_fn_import-JrT3xvdd.js';
-import { a1 as useTheme, am as _export_sfc, bI as mdiClose } from './mdi-DveizHBi.js';
+import { _ as _export_sfc, av as mdiClose } from './mdi-C-DzJKW5.js';
 
 const hasOwn$1 = (value, key) => Object.prototype.hasOwnProperty.call(value || {}, key);
 
@@ -158,31 +158,43 @@ async function withTimeout(promise, path, timeoutMs = DEFAULT_PLUGIN_API_TIMEOUT
   }
 }
 
-async function postPluginApi(api, path, payload = {}, timeoutMs = DEFAULT_PLUGIN_API_TIMEOUT_MS) {
+const DEFAULT_PLUGIN_ID = 'Signal';
+
+function resolvePluginId(pluginId) {
+  const value = typeof pluginId === 'function' ? pluginId() : pluginId;
+  const normalized = String(value ?? '').trim();
+  return normalized || DEFAULT_PLUGIN_ID
+}
+
+function pluginApiPath(pluginId, path) {
+  return `plugin/${resolvePluginId(pluginId)}/${String(path || '').replace(/^\/+/, '')}`
+}
+
+async function postPluginApi(api, path, payload = {}, timeoutMs = DEFAULT_PLUGIN_API_TIMEOUT_MS, pluginId = DEFAULT_PLUGIN_ID) {
   const apiClient = resolvePluginApi(api);
   if (!apiClient?.post) throw new Error('MoviePilot 插件 API 未就绪')
-  const response = await withTimeout(apiClient.post(`plugin/Signal/${path}`, payload), path, timeoutMs);
+  const response = await withTimeout(apiClient.post(pluginApiPath(pluginId, path), payload), path, timeoutMs);
   return normalizePostActionResponse(path, response)
 }
 
-async function getPluginApi(api, path) {
+async function getPluginApi(api, path, pluginId = DEFAULT_PLUGIN_ID) {
   const apiClient = resolvePluginApi(api);
   if (!apiClient?.get) throw new Error('MoviePilot 插件 API 未就绪')
-  const response = await apiClient.get(`plugin/Signal/${path}`);
+  const response = await apiClient.get(pluginApiPath(pluginId, path));
   return unwrapResponse(response)
 }
 
-async function getPluginApiEnvelope(api, path) {
+async function getPluginApiEnvelope(api, path, pluginId = DEFAULT_PLUGIN_ID) {
   const apiClient = resolvePluginApi(api);
   if (!apiClient?.get) throw new Error('MoviePilot 插件 API 未就绪')
-  const response = await apiClient.get(`plugin/Signal/${path}`);
+  const response = await apiClient.get(pluginApiPath(pluginId, path));
   return response?.data ?? response
 }
 
-function createPluginWorkflowClient(api) {
+function createPluginWorkflowClient(api, pluginId = DEFAULT_PLUGIN_ID) {
   return Object.freeze({
-    load: path => getPluginApi(api, path),
-    execute: (path, payload = {}) => postPluginApi(api, path, payload),
+    load: path => getPluginApi(api, path, pluginId),
+    execute: (path, payload = {}) => postPluginApi(api, path, payload, DEFAULT_PLUGIN_API_TIMEOUT_MS, pluginId),
   })
 }
 
@@ -699,7 +711,7 @@ freeze(quickActionGroupIds.map(groupId => {
   })
 }));
 
-const {computed: computed$4,reactive: reactive$1,ref: ref$1} = await importShared('vue');
+const {computed: computed$4,reactive: reactive$1,ref: ref$2} = await importShared('vue');
 
 function resolveMaybeRef(value) {
   if (typeof value === 'function') return value()
@@ -736,11 +748,12 @@ function useActionRunner(options = {}) {
     onSuccess = null,
     onFailure = null,
     messageTimeoutMs = 5000,
+    pluginId = 'Signal',
   } = options;
   const runningActions = reactive$1(new Map());
   const inFlight = new Map();
-  const actionMessage = ref$1('');
-  const actionOk = ref$1(true);
+  const actionMessage = ref$2('');
+  const actionOk = ref$2(true);
   let clearTimer = 0;
 
   const runningActionIds = computed$4(() => Array.from(runningActions.keys()));
@@ -822,7 +835,7 @@ function useActionRunner(options = {}) {
           ? getPayloadContext(action)
           : resolveMaybeRef(getPayloadContext);
         payload = buildActionPayload(action, payloadContext || {});
-        response = await postPluginApi(apiClient, path, payload);
+        response = await postPluginApi(apiClient, path, payload, undefined, pluginId);
         const requestOk = !!response && response.code === 0;
         const responseMessage = actionMessageFromResponse(response, action.label);
         if (!requestOk) {
@@ -890,10 +903,10 @@ function useActionRunner(options = {}) {
 }
 
 // Config action-operation orchestration lives in its feature composable; this adapter owns runner context and post-success refresh only.
-function useConfigActionRunner(form, api, installedPlugins, loadInstalledPlugins) {
+function useConfigActionRunner(form, api, installedPlugins, loadInstalledPlugins, pluginId = 'Signal') {
   const notificationLockedByFusion = computed$4(() => !!form.fusion_notify_enabled);
-  const downloaderHelperPreview = ref$1(null);
-  const operationPayloadSnapshot = ref$1(null);
+  const downloaderHelperPreview = ref$2(null);
+  const operationPayloadSnapshot = ref$2(null);
   let runner = null;
 
   function configAction(itemOrPath, label = '') {
@@ -944,6 +957,7 @@ function useConfigActionRunner(form, api, installedPlugins, loadInstalledPlugins
 
   runner = useActionRunner({
     api,
+    pluginId,
     getDisabledMessage: current => actionDisabledMessage(current),
     getPayloadContext: actionPayloadContext,
     onSuccess: async ({ action: current, res }) => {
@@ -1079,7 +1093,8 @@ function downloadBase64File(payload) {
 }
 
 function useBackupRestore(api, options = {}) {
-  const client = createPluginWorkflowClient(api);
+  const pluginId = options.pluginId ?? 'Signal';
+  const client = createPluginWorkflowClient(api, pluginId);
   const state = reactive({
     source: 'local',
     archives: [],
@@ -1102,6 +1117,9 @@ function useBackupRestore(api, options = {}) {
   const loading = reactive({ list: false, inspect: false, import: false, download: false, execute: false, status: false });
 
   const pluginEnabled = computed$3(() => resolveMaybeValue(options.pluginEnabled) !== false);
+  const hostSdk = computed$3(() => resolveMaybeValue(options.hostSdk));
+  const nativeDevice = computed$3(() => hostSdk.value?.native?.device || hostSdk.value?.sdk?.native?.device || null);
+  const nativeFilePickerAvailable = computed$3(() => typeof nativeDevice.value?.pickFile === 'function');
   const unavailableMessage = computed$3(() => pluginEnabled.value ? '' : '插件总开关未启用，恢复操作不可用。');
   const pluginOptions = computed$3(() => normalizePluginOptions(state.inspection));
   const selectedComponents = computed$3(() => Object.entries(state.components)
@@ -1232,6 +1250,27 @@ function useBackupRestore(api, options = {}) {
     }
   }
 
+  async function pickArchiveFile() {
+    if (!nativeFilePickerAvailable.value) return { unsupported: true }
+    try {
+      const picked = await nativeDevice.value.pickFile({
+        accept: ['.zip', 'application/zip'],
+        multiple: false,
+        includeBase64: true,
+      });
+      if (picked?.cancelled) return { cancelled: true }
+      const file = Array.isArray(picked?.files) ? picked.files[0] : null;
+      if (!file || file.truncated || typeof file.base64 !== 'string') {
+        state.message = '未取得完整归档文件，请重新选择。';
+        return { code: 1, msg: state.message }
+      }
+      return await importArchive(file.name, file.base64)
+    } catch (error) {
+      state.message = error?.message || '打开系统文件选择器失败';
+      return { code: 1, msg: state.message }
+    }
+  }
+
   async function downloadArchive() {
     if (!state.archiveName || loading.download) return { code: 1, msg: '请选择归档。' }
     loading.download = true;
@@ -1324,6 +1363,7 @@ function useBackupRestore(api, options = {}) {
     selectedComponents,
     scopeNeedsPlugins,
     pluginEnabled,
+    nativeFilePickerAvailable,
     unavailableMessage,
     canExecute,
     busy,
@@ -1332,6 +1372,7 @@ function useBackupRestore(api, options = {}) {
     loadArchives,
     inspectArchive,
     importArchive,
+    pickArchiveFile,
     downloadArchive,
     queryOperationStatus,
     executeRestore,
@@ -1339,6 +1380,9 @@ function useBackupRestore(api, options = {}) {
 }
 
 const {computed: computed$2} = await importShared('vue');
+
+const {useTheme} = await importShared('vuetify');
+
 
 const supportedThemes = ['transparent', 'dark', 'light', 'purple', 'glass', 'system'];
 
@@ -1414,7 +1458,7 @@ const _hoisted_21$1 = {
   disabled: ""
 };
 
-const {computed: computed$1,nextTick,onBeforeUnmount,onMounted,ref,useAttrs,watch} = await importShared('vue');
+const {computed: computed$1,nextTick,onBeforeUnmount,onMounted,ref: ref$1,useAttrs,watch} = await importShared('vue');
 
 
 const _sfc_main$1 = /*@__PURE__*/Object.assign({ inheritAttrs: false }, {
@@ -1454,8 +1498,8 @@ const props = __props;
 
 const emit = __emit;
 const attrs = useAttrs();
-const dialogRef = ref(null);
-const confirmLocked = ref(false);
+const dialogRef = ref$1(null);
+const confirmLocked = ref$1(false);
 let previousFocus = null;
 
 const actionId = computed$1(() => String(props.action?.id || props.action?.path || 'action'));
@@ -1764,53 +1808,54 @@ const _hoisted_5 = {
   class: "aoa-backup-restore-operation__file"
 };
 const _hoisted_6 = ["disabled"];
-const _hoisted_7 = { class: "aoa-backup-restore-operation__archive" };
-const _hoisted_8 = ["value", "disabled"];
-const _hoisted_9 = ["value"];
-const _hoisted_10 = { class: "aoa-backup-restore-operation__tools" };
-const _hoisted_11 = ["disabled"];
+const _hoisted_7 = ["disabled"];
+const _hoisted_8 = { class: "aoa-backup-restore-operation__archive" };
+const _hoisted_9 = ["value", "disabled"];
+const _hoisted_10 = ["value"];
+const _hoisted_11 = { class: "aoa-backup-restore-operation__tools" };
 const _hoisted_12 = ["disabled"];
-const _hoisted_13 = {
+const _hoisted_13 = ["disabled"];
+const _hoisted_14 = {
   key: 0,
   class: "aoa-backup-restore-operation__selection",
   "data-backup-restore-selection": ""
 };
-const _hoisted_14 = { class: "aoa-backup-restore-operation__archive-meta" };
-const _hoisted_15 = ["checked"];
+const _hoisted_15 = { class: "aoa-backup-restore-operation__archive-meta" };
 const _hoisted_16 = ["checked"];
-const _hoisted_17 = { key: 0 };
-const _hoisted_18 = ["value"];
+const _hoisted_17 = ["checked"];
+const _hoisted_18 = { key: 0 };
 const _hoisted_19 = ["value"];
-const _hoisted_20 = {
+const _hoisted_20 = ["value"];
+const _hoisted_21 = {
   key: 1,
   class: "aoa-backup-restore-operation__plugin-picker",
   "data-backup-restore-plugin-picker": ""
 };
-const _hoisted_21 = { class: "aoa-backup-restore-operation__plugin-picker-head" };
-const _hoisted_22 = { class: "aoa-backup-restore-operation__plugin-count" };
-const _hoisted_23 = { class: "aoa-backup-restore-operation__plugin-tools" };
-const _hoisted_24 = ["disabled"];
+const _hoisted_22 = { class: "aoa-backup-restore-operation__plugin-picker-head" };
+const _hoisted_23 = { class: "aoa-backup-restore-operation__plugin-count" };
+const _hoisted_24 = { class: "aoa-backup-restore-operation__plugin-tools" };
 const _hoisted_25 = ["disabled"];
-const _hoisted_26 = {
+const _hoisted_26 = ["disabled"];
+const _hoisted_27 = {
   key: 0,
   class: "aoa-backup-restore-operation__plugin-list",
   role: "group",
   "aria-label": "选择要处理的插件"
 };
-const _hoisted_27 = ["value", "checked", "onChange"];
-const _hoisted_28 = {
+const _hoisted_28 = ["value", "checked", "onChange"];
+const _hoisted_29 = {
   key: 1,
   class: "aoa-backup-restore-operation__plugin-empty",
   role: "status"
 };
-const _hoisted_29 = ["disabled"];
-const _hoisted_30 = {
+const _hoisted_30 = ["disabled"];
+const _hoisted_31 = {
   key: 1,
   class: "aoa-backup-restore-operation__message",
   role: "alert"
 };
 
-const {computed} = await importShared('vue');
+const {computed,ref} = await importShared('vue');
 
 
 
@@ -1828,6 +1873,7 @@ const loading = computed(() => props.workflow.loading || {});
 const pluginOptions = computed(() => props.workflow.pluginOptions?.value || props.workflow.pluginOptions || []);
 const scopeNeedsPlugins = computed(() => props.workflow.scopeNeedsPlugins?.value ?? props.workflow.scopeNeedsPlugins ?? false);
 const busy = computed(() => Boolean(props.workflow.busy?.value ?? props.workflow.busy ?? false));
+const fileInput = ref(null);
 const selectedPluginCount = computed(() => Array.isArray(state.value.pluginIds) ? state.value.pluginIds.length : 0);
 const pluginOptionCount = computed(() => pluginOptions.value.length);
 
@@ -1885,6 +1931,11 @@ async function importSelectedFile(event) {
   }
 }
 
+async function chooseArchiveFile() {
+  const result = await props.workflow.pickArchiveFile?.();
+  if (result?.unsupported) fileInput.value?.click();
+}
+
 return (_ctx, _cache) => {
   return (_openBlock(), _createElementBlock("div", _hoisted_1, [
     _createElementVNode("div", _hoisted_2, [
@@ -1938,17 +1989,25 @@ return (_ctx, _cache) => {
           ], 64))
         : _createCommentVNode("", true),
       (state.value.source === 'upload')
-        ? (_openBlock(), _createElementBlock("label", _hoisted_5, [
-            _cache[12] || (_cache[12] = _createElementVNode("span", null, "浏览器归档", -1)),
+        ? (_openBlock(), _createElementBlock("div", _hoisted_5, [
+            _cache[12] || (_cache[12] = _createElementVNode("span", null, "设备归档", -1)),
+            _createElementVNode("button", {
+              type: "button",
+              disabled: loading.value.import,
+              onClick: chooseArchiveFile
+            }, _toDisplayString(loading.value.import ? '导入中…' : '选择归档文件'), 9, _hoisted_6),
             _createElementVNode("input", {
+              ref_key: "fileInput",
+              ref: fileInput,
+              class: "aoa-backup-restore-operation__file-input",
               type: "file",
               accept: ".zip,application/zip",
               disabled: loading.value.import,
               onChange: importSelectedFile
-            }, null, 40, _hoisted_6)
+            }, null, 40, _hoisted_7)
           ]))
         : (_openBlock(), _createElementBlock(_Fragment, { key: 2 }, [
-            _createElementVNode("label", _hoisted_7, [
+            _createElementVNode("label", _hoisted_8, [
               _cache[14] || (_cache[14] = _createElementVNode("span", null, "备份归档", -1)),
               _createElementVNode("select", {
                 value: state.value.archiveName,
@@ -1960,27 +2019,27 @@ return (_ctx, _cache) => {
                   return (_openBlock(), _createElementBlock("option", {
                     key: archive.name,
                     value: archive.name
-                  }, _toDisplayString(archive.name), 9, _hoisted_9))
+                  }, _toDisplayString(archive.name), 9, _hoisted_10))
                 }), 128))
-              ], 40, _hoisted_8)
+              ], 40, _hoisted_9)
             ]),
-            _createElementVNode("div", _hoisted_10, [
+            _createElementVNode("div", _hoisted_11, [
               _createElementVNode("button", {
                 type: "button",
                 disabled: loading.value.list,
                 onClick: _cache[3] || (_cache[3] = $event => (__props.workflow.loadArchives?.()))
-              }, _toDisplayString(loading.value.list ? '读取中…' : '读取归档'), 9, _hoisted_11),
+              }, _toDisplayString(loading.value.list ? '读取中…' : '读取归档'), 9, _hoisted_12),
               _createElementVNode("button", {
                 type: "button",
                 disabled: !state.value.archiveName || loading.value.inspect,
                 onClick: _cache[4] || (_cache[4] = $event => (__props.workflow.inspectArchive?.()))
-              }, _toDisplayString(loading.value.inspect ? '检查中…' : '检查归档'), 9, _hoisted_12)
+              }, _toDisplayString(loading.value.inspect ? '检查中…' : '检查归档'), 9, _hoisted_13)
             ])
           ], 64))
     ]),
     (state.value.inspection)
-      ? (_openBlock(), _createElementBlock("div", _hoisted_13, [
-          _createElementVNode("div", _hoisted_14, [
+      ? (_openBlock(), _createElementBlock("div", _hoisted_14, [
+          _createElementVNode("div", _hoisted_15, [
             _createElementVNode("strong", null, _toDisplayString(state.value.inspection.descriptor?.name), 1),
             _createElementVNode("span", null, _toDisplayString(state.value.inspection.descriptor?.created_at || ''), 1)
           ]),
@@ -1991,7 +2050,7 @@ return (_ctx, _cache) => {
                 type: "checkbox",
                 checked: state.value.components.moviepilot,
                 onChange: _cache[5] || (_cache[5] = $event => (componentChanged('moviepilot', $event)))
-              }, null, 40, _hoisted_15),
+              }, null, 40, _hoisted_16),
               _cache[15] || (_cache[15] = _createTextVNode("MoviePilot 配置", -1))
             ]),
             _createElementVNode("label", null, [
@@ -1999,12 +2058,12 @@ return (_ctx, _cache) => {
                 type: "checkbox",
                 checked: state.value.components.plugins,
                 onChange: _cache[6] || (_cache[6] = $event => (componentChanged('plugins', $event)))
-              }, null, 40, _hoisted_16),
+              }, null, 40, _hoisted_17),
               _cache[16] || (_cache[16] = _createTextVNode("插件状态", -1))
             ])
           ]),
           (state.value.components.plugins)
-            ? (_openBlock(), _createElementBlock("label", _hoisted_17, [
+            ? (_openBlock(), _createElementBlock("label", _hoisted_18, [
                 _cache[18] || (_cache[18] = _createElementVNode("span", null, "插件范围", -1)),
                 _createElementVNode("select", {
                   value: state.value.pluginScope,
@@ -2014,31 +2073,31 @@ return (_ctx, _cache) => {
                     return (_openBlock(), _createElementBlock("option", {
                       key: scope.value,
                       value: scope.value
-                    }, _toDisplayString(scope.label), 9, _hoisted_19))
+                    }, _toDisplayString(scope.label), 9, _hoisted_20))
                   }), 128))
-                ], 40, _hoisted_18)
+                ], 40, _hoisted_19)
               ]))
             : _createCommentVNode("", true),
           (state.value.components.plugins && scopeNeedsPlugins.value)
-            ? (_openBlock(), _createElementBlock("div", _hoisted_20, [
-                _createElementVNode("div", _hoisted_21, [
+            ? (_openBlock(), _createElementBlock("div", _hoisted_21, [
+                _createElementVNode("div", _hoisted_22, [
                   _cache[19] || (_cache[19] = _createElementVNode("span", null, "插件", -1)),
-                  _createElementVNode("span", _hoisted_22, "已选 " + _toDisplayString(selectedPluginCount.value) + " / " + _toDisplayString(pluginOptionCount.value), 1),
-                  _createElementVNode("div", _hoisted_23, [
+                  _createElementVNode("span", _hoisted_23, "已选 " + _toDisplayString(selectedPluginCount.value) + " / " + _toDisplayString(pluginOptionCount.value), 1),
+                  _createElementVNode("div", _hoisted_24, [
                     _createElementVNode("button", {
                       type: "button",
                       disabled: !pluginOptionCount.value,
                       onClick: selectAllPlugins
-                    }, "全选", 8, _hoisted_24),
+                    }, "全选", 8, _hoisted_25),
                     _createElementVNode("button", {
                       type: "button",
                       disabled: !selectedPluginCount.value,
                       onClick: clearPlugins
-                    }, "清空", 8, _hoisted_25)
+                    }, "清空", 8, _hoisted_26)
                   ])
                 ]),
                 (pluginOptionCount.value)
-                  ? (_openBlock(), _createElementBlock("div", _hoisted_26, [
+                  ? (_openBlock(), _createElementBlock("div", _hoisted_27, [
                       (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(pluginOptions.value, (plugin) => {
                         return (_openBlock(), _createElementBlock("label", {
                           key: plugin.value,
@@ -2049,12 +2108,12 @@ return (_ctx, _cache) => {
                             value: plugin.value,
                             checked: state.value.pluginIds.includes(plugin.value),
                             onChange: $event => (togglePlugin(plugin.value, $event))
-                          }, null, 40, _hoisted_27),
+                          }, null, 40, _hoisted_28),
                           _createElementVNode("span", null, _toDisplayString(plugin.label), 1)
                         ]))
                       }), 128))
                     ]))
-                  : (_openBlock(), _createElementBlock("p", _hoisted_28, "此归档没有可选择的插件。"))
+                  : (_openBlock(), _createElementBlock("p", _hoisted_29, "此归档没有可选择的插件。"))
               ]))
             : _createCommentVNode("", true),
           _createElementVNode("button", {
@@ -2062,18 +2121,18 @@ return (_ctx, _cache) => {
             class: "aoa-backup-restore-operation__download",
             disabled: loading.value.download,
             onClick: _cache[7] || (_cache[7] = $event => (__props.workflow.downloadArchive?.()))
-          }, _toDisplayString(loading.value.download ? '准备下载…' : '下载完整归档'), 9, _hoisted_29),
+          }, _toDisplayString(loading.value.download ? '准备下载…' : '下载完整归档'), 9, _hoisted_30),
           _cache[20] || (_cache[20] = _createElementVNode("p", { class: "aoa-backup-restore-operation__sensitive" }, "归档未加密，包含敏感离线恢复材料。", -1))
         ]))
       : _createCommentVNode("", true),
     (state.value.message)
-      ? (_openBlock(), _createElementBlock("p", _hoisted_30, _toDisplayString(state.value.message), 1))
+      ? (_openBlock(), _createElementBlock("p", _hoisted_31, _toDisplayString(state.value.message), 1))
       : _createCommentVNode("", true)
   ]))
 }
 }
 
 };
-const BackupRestoreOperationContent = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-074fff7c"]]);
+const BackupRestoreOperationContent = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-079fc0e1"]]);
 
 export { ACTION_OPERATION_MODE as A, BackupRestoreOperationContent as B, DEFAULT_PLUGIN_API_TIMEOUT_MS as D, getActionForSurface as a, useBackupRestore as b, useConfigActionRunner as c, getActionsForSurface as d, ActionOperationPanel as e, actionRefreshes as f, getPluginApi as g, getPluginApiEnvelope as h, createV31QuickActions as i, useActionRunner as j, resolveActionAvailability as k, actionGroupRegistry as l, ACTION_DISABLED_REASON as m, resolvePluginApi as r, useAgentOpsTheme as u, withTimeout as w };

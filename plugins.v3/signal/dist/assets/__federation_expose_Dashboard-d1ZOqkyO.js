@@ -1,6 +1,6 @@
 import { importShared } from './__federation_fn_import-JrT3xvdd.js';
-import { h as getPluginApiEnvelope, i as createV31QuickActions, b as useBackupRestore, j as useActionRunner, k as resolveActionAvailability, A as ACTION_OPERATION_MODE, r as resolvePluginApi, l as actionGroupRegistry, m as ACTION_DISABLED_REASON, u as useAgentOpsTheme, a as getActionForSurface, e as ActionOperationPanel, B as BackupRestoreOperationContent, f as actionRefreshes } from './BackupRestoreOperationContent-BYWDHpjj.js';
-import { ca as mdiYinYang, ar as mdiViewDashboardOutline, cb as mdiTrashCanOutline, cc as mdiTagMultiple, cd as mdiRss, aP as mdiRefresh, ce as mdiLeaf, ba as mdiHeartPulse, cf as mdiEye, cg as mdiDatabase, ch as mdiCog, bD as mdiCloudUploadOutline, ci as mdiCheckCircle, bN as mdiChartPie, bR as mdiCardPlusOutline, bS as mdiCardAccountDetailsOutline, cj as mdiCalendarToday, ck as mdiCalendarCheck, bU as mdiBroom, b$ as mdiBackupRestore, bX as mdiBellOutline, cl as mdiArrowUp, cm as mdiArrowDown, am as _export_sfc } from './mdi-DveizHBi.js';
+import { h as getPluginApiEnvelope, i as createV31QuickActions, b as useBackupRestore, j as useActionRunner, k as resolveActionAvailability, A as ACTION_OPERATION_MODE, r as resolvePluginApi, l as actionGroupRegistry, m as ACTION_DISABLED_REASON, u as useAgentOpsTheme, a as getActionForSurface, e as ActionOperationPanel, B as BackupRestoreOperationContent, f as actionRefreshes } from './BackupRestoreOperationContent-DXHxgPBC.js';
+import { aZ as mdiYinYang, c as mdiViewDashboardOutline, a_ as mdiTrashCanOutline, a$ as mdiTagMultiple, b0 as mdiRss, B as mdiRefresh, b1 as mdiLeaf, Y as mdiHeartPulse, b2 as mdiEye, b3 as mdiDatabase, b4 as mdiCog, aq as mdiCloudUploadOutline, b5 as mdiCheckCircle, aA as mdiChartPie, aE as mdiCardPlusOutline, aF as mdiCardAccountDetailsOutline, b6 as mdiCalendarToday, b7 as mdiCalendarCheck, aH as mdiBroom, aO as mdiBackupRestore, aK as mdiBellOutline, b8 as mdiArrowUp, b9 as mdiArrowDown, _ as _export_sfc } from './mdi-C-DzJKW5.js';
 
 // 共享格式化工具 — 跨组件复用，禁止在各 vue 里各写一份
 /** 将字节数格式化为人类可读的 GB/MB 字符串 */
@@ -34,7 +34,7 @@ const {reactive: reactive$2,computed: computed$g} = await importShared('vue');
 
 // 站点统计图表状态 — 跨 Dashboard.vue / Page.vue 共享，禁止各 vue 里各写一份
 // 入参：api(MP 插件 API 句柄)
-function useSiteChart(api) {
+function useSiteChart(api, pluginId = 'Signal') {
   const siteChart = reactive$2({
     date: '',
     basis: 'idle',
@@ -124,7 +124,7 @@ function useSiteChart(api) {
   async function loadSiteChart() {
     if (!api) return
     try {
-      const res = await getPluginApiEnvelope(api, 'site_stat_chart');
+      const res = await getPluginApiEnvelope(api, 'site_stat_chart', pluginId);
       const payload = res && typeof res === 'object' && 'data' in res ? res.data : res;
       Object.assign(siteChart, {
         date: '',
@@ -254,7 +254,7 @@ function useQuickActionController(options = {}) {
   const registeredActions = suppliedActions || createV31QuickActions(iconSet, surface);
   let actionRunner = null;
 
-  const backupRestore = useBackupRestore(api, { pluginEnabled });
+  const backupRestore = useBackupRestore(api, { pluginEnabled, pluginId });
 
   function availabilityContext(action, overrides = {}) {
     const running = actionRunner?.isActionRunning(action) === true;
@@ -281,6 +281,7 @@ function useQuickActionController(options = {}) {
 
   actionRunner = useActionRunner({
     api,
+    pluginId,
     getDisabledMessage,
     getPayloadContext: () => ({ config: actionConfig.value, runtime: {} }),
     onSuccess: async context => {
@@ -847,7 +848,7 @@ return (_ctx, _cache) => {
 
 };
 
-const {openBlock:_openBlock$j,createElementBlock:_createElementBlock$e,createCommentVNode:_createCommentVNode$a,createBlock:_createBlock$b,renderSlot:_renderSlot$4,toDisplayString:_toDisplayString$a,createTextVNode:_createTextVNode$4,normalizeClass:_normalizeClass$a} = await importShared('vue');
+const {openBlock:_openBlock$j,createElementBlock:_createElementBlock$e,createCommentVNode:_createCommentVNode$b,createBlock:_createBlock$c,renderSlot:_renderSlot$4,toDisplayString:_toDisplayString$a,createTextVNode:_createTextVNode$4,normalizeClass:_normalizeClass$a} = await importShared('vue');
 
 
 const _hoisted_1$c = ["disabled", "aria-busy", "aria-label", "data-state"];
@@ -884,19 +885,19 @@ return (_ctx, _cache) => {
     (__props.loading)
       ? (_openBlock$j(), _createElementBlock$e("span", _hoisted_2$b))
       : (__props.icon)
-        ? (_openBlock$j(), _createBlock$b(_sfc_main$k, {
+        ? (_openBlock$j(), _createBlock$c(_sfc_main$k, {
             key: 1,
             icon: __props.icon,
             size: "14"
           }, null, 8, ["icon"]))
-        : _createCommentVNode$a("", true),
+        : _createCommentVNode$b("", true),
     (!__props.iconOnly)
       ? (_openBlock$j(), _createElementBlock$e("span", _hoisted_3$a, [
           _renderSlot$4(_ctx.$slots, "default", {}, () => [
             _createTextVNode$4(_toDisplayString$a(__props.label), 1)
           ])
         ]))
-      : _createCommentVNode$a("", true)
+      : _createCommentVNode$b("", true)
   ], 10, _hoisted_1$c))
 }
 }
@@ -929,7 +930,7 @@ const v31Icons = {
   yinYang: mdiYinYang,
 };
 
-const {unref:_unref$8,createVNode:_createVNode$b,createElementVNode:_createElementVNode$9,openBlock:_openBlock$i,createElementBlock:_createElementBlock$d} = await importShared('vue');
+const {unref:_unref$8,createVNode:_createVNode$b,createElementVNode:_createElementVNode$9,openBlock:_openBlock$i,createBlock:_createBlock$b,createCommentVNode:_createCommentVNode$a,createElementBlock:_createElementBlock$d} = await importShared('vue');
 
 
 const _hoisted_1$b = { class: "v31-dashboard-toolbar" };
@@ -942,6 +943,7 @@ const _sfc_main$i = {
   __name: 'DashboardV31Toolbar',
   props: {
   loading: { type: Boolean, default: false },
+  showSettings: { type: Boolean, default: true },
 },
   emits: ['refresh', 'settings'],
   setup(__props) {
@@ -971,12 +973,15 @@ return (_ctx, _cache) => {
         loading: __props.loading,
         onClick: _cache[0] || (_cache[0] = $event => (_ctx.$emit('refresh')))
       }, null, 8, ["icon", "loading"]),
-      _createVNode$b(_sfc_main$j, {
-        icon: _unref$8(v31Icons).cog,
-        "icon-only": "",
-        label: "设置",
-        onClick: _cache[1] || (_cache[1] = $event => (_ctx.$emit('settings')))
-      }, null, 8, ["icon"])
+      (__props.showSettings)
+        ? (_openBlock$i(), _createBlock$b(_sfc_main$j, {
+            key: 0,
+            icon: _unref$8(v31Icons).cog,
+            "icon-only": "",
+            label: "设置",
+            onClick: _cache[1] || (_cache[1] = $event => (_ctx.$emit('settings')))
+          }, null, 8, ["icon"]))
+        : _createCommentVNode$a("", true)
     ])
   ]))
 }
@@ -1940,7 +1945,7 @@ const _hoisted_2 = {
   class: "v31-loading"
 };
 
-const {computed: computed$4,onMounted: onMounted$1,reactive: reactive$1,ref: ref$1,toRef: toRef$1} = await importShared('vue');
+const {computed: computed$4,onBeforeUnmount,onMounted: onMounted$1,reactive: reactive$1,ref: ref$1,toRef: toRef$1,watch} = await importShared('vue');
 
 
 const _sfc_main$4 = {
@@ -1951,9 +1956,11 @@ const _sfc_main$4 = {
   allowRefresh: { type: Boolean, default: true },
   surface: { type: String, default: 'dialog' },
   pluginId: { type: String, default: 'Signal' },
+  hostSdk: { type: Object, default: null },
+  show_switch: { type: Boolean, default: true },
 },
   emits: ['update:refreshStatus', 'loaded', 'close', 'switch'],
-  setup(__props, { emit: __emit }) {
+  setup(__props, { expose: __expose, emit: __emit }) {
 
 const props = __props;
 
@@ -1980,7 +1987,7 @@ const {
   sitePieSegments: siteChartPieSegments,
   sitePieStyle: siteChartPieStyle,
   loadSiteChart,
-} = useSiteChart(apiHandle);
+} = useSiteChart(apiHandle, () => props.pluginId);
 
 const fusionBuildAction = getActionForSurface('create_tg_console_card', 'dashboardFusion');
 const fusionRefreshAction = getActionForSurface('refresh_tg_console_card', 'dashboardFusion');
@@ -2050,7 +2057,7 @@ async function loadFusionCard({ throwOnError = false } = {}) {
   }
   if (!props.api) return
   try {
-    const response = await getPluginApiEnvelope(props.api, 'tg_console_status');
+    const response = await getPluginApiEnvelope(props.api, 'tg_console_status', () => props.pluginId);
     const payload = response?.data || response;
     if (!payload || typeof payload !== 'object') throw new Error('融合通知卡状态刷新返回无效数据')
     applyFusionCardPayload(fusionCard, payload);
@@ -2068,7 +2075,7 @@ async function loadDashboard() {
   error.value = '';
   emit('update:refreshStatus', 'loading');
   try {
-    const response = await getPluginApiEnvelope(props.api, 'dashboard');
+    const response = await getPluginApiEnvelope(props.api, 'dashboard', () => props.pluginId);
     const payload = response?.data || response;
     if (payload && typeof payload === 'object') {
       applyDashboardPayload(dashboard, payload);
@@ -2118,7 +2125,36 @@ function openSettings() {
   emit('switch');
 }
 
-onMounted$1(loadDashboard);
+let offHostBack = null;
+function handleHostBack() {
+  if (!quickActionController.activeAction.value) return false
+  if (quickActionController.operationState.value !== 'running') quickActionController.cancelOperation();
+  return true
+}
+function bindHostBack() {
+  const navigation = props.hostSdk?.navigation;
+  if (offHostBack || typeof navigation?.onBack !== 'function') return
+  const dispose = navigation.onBack(handleHostBack);
+  if (typeof dispose === 'function') offHostBack = dispose;
+}
+
+watch(() => props.hostSdk, () => {
+  if (typeof offHostBack === 'function') offHostBack();
+  offHostBack = null;
+  bindHostBack();
+});
+
+onMounted$1(() => {
+  bindHostBack();
+  loadDashboard();
+});
+
+onBeforeUnmount(() => {
+  if (typeof offHostBack === 'function') offHostBack();
+  offHostBack = null;
+});
+
+__expose({ onBack: handleHostBack });
 
 return (_ctx, _cache) => {
   return (_openBlock$4(), _createBlock$4(_sfc_main$l, {
@@ -2130,9 +2166,10 @@ return (_ctx, _cache) => {
     toolbar: _withCtx$2(() => [
       _createVNode$2(_sfc_main$i, {
         loading: loading.value,
+        "show-settings": __props.show_switch,
         onRefresh: loadDashboard,
         onSettings: openSettings
-      }, null, 8, ["loading"])
+      }, null, 8, ["loading", "show-settings"])
     ]),
     metrics: _withCtx$2(() => [
       _createVNode$2(_sfc_main$f, { items: _unref$3(kpiItems) }, null, 8, ["items"])
@@ -2254,7 +2291,7 @@ const {reactive,ref} = await importShared('vue');
 
 const mpFreeQuickActions = createV31QuickActions(v31Icons, MP_FREE_QUICK_ACTION_SURFACE);
 
-function useDashboardFreeData(api) {
+function useDashboardFreeData(api, pluginId = 'Signal') {
   const loading = ref(false);
   const error = ref('');
   const dashboard = reactive(createDashboardState());
@@ -2267,10 +2304,11 @@ function useDashboardFreeData(api) {
     sitePieSegments: siteChartPieSegments,
     sitePieStyle: siteChartPieStyle,
     loadSiteChart,
-  } = useSiteChart(api);
+  } = useSiteChart(api, pluginId);
 
   const actionController = useQuickActionController({
     api,
+    pluginId,
     surface: MP_FREE_QUICK_ACTION_SURFACE,
     iconSet: v31Icons,
     actions: mpFreeQuickActions,
@@ -2310,7 +2348,7 @@ function useDashboardFreeData(api) {
     loading.value = true;
     error.value = '';
     try {
-      const response = await getPluginApiEnvelope(api, 'dashboard');
+      const response = await getPluginApiEnvelope(api, 'dashboard', pluginId);
       const payload = response?.data || response;
       if (payload && typeof payload === 'object') {
         applyDashboardPayload(dashboard, payload);
@@ -2503,7 +2541,7 @@ const props = __props;
 const emit = __emit;
 const apiHandle = toRef(props, 'api');
 
-const freeData = useDashboardFreeData(apiHandle);
+const freeData = useDashboardFreeData(apiHandle, () => props.pluginId);
 
 const requestedWidget = computed$1(() => {
   const attrs = props.config?.attrs || {};
@@ -2600,6 +2638,8 @@ const _sfc_main = {
   allowRefresh: { type: Boolean, default: true },
   surface: { type: String, default: 'dialog' },
   pluginId: { type: String, default: 'Signal' },
+  hostSdk: { type: Object, default: null },
+  show_switch: { type: Boolean, default: true },
 },
   emits: ['update:refreshStatus', 'loaded', 'close', 'switch'],
   setup(__props, { emit: __emit }) {
@@ -2634,11 +2674,13 @@ return (_ctx, _cache) => {
         "allow-refresh": __props.allowRefresh,
         surface: effectiveSurface.value,
         "plugin-id": effectivePluginId.value,
+        "host-sdk": __props.hostSdk,
+        show_switch: __props.show_switch,
         "onUpdate:refreshStatus": _cache[2] || (_cache[2] = value => emit('update:refreshStatus', value)),
         onLoaded: _cache[3] || (_cache[3] = $event => (emit('loaded'))),
         onClose: _cache[4] || (_cache[4] = $event => (emit('close'))),
         onSwitch: _cache[5] || (_cache[5] = $event => (emit('switch')))
-      }, null, 8, ["api", "config", "allow-refresh", "surface", "plugin-id"]))
+      }, null, 8, ["api", "config", "allow-refresh", "surface", "plugin-id", "host-sdk", "show_switch"]))
 }
 }
 
