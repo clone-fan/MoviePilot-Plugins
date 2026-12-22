@@ -69,7 +69,7 @@ class FusionMixin:
             return self._emit_fusion_event(event)
         component_key = component or self._moviepilot_notification_component(title or (payload or {}).get("title", ""))
         notice_type = notification_sdk.notification_type_for(component_key, title or (payload or {}).get("title", ""))
-        if notice_type and isinstance(payload, dict) and not payload.get("notice_type") and notification_sdk.sdk_available():
+        if notice_type and isinstance(payload, dict) and not payload.get("notice_type"):
             payload["notice_type"] = notice_type
         ok, _ = self._runtime_gate("notification", component=component_key, name=title or "MoviePilot notification")
         if not ok:

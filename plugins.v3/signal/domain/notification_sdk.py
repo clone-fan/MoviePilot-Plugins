@@ -180,21 +180,9 @@ def notification_type_for(component: Any = "", title: Any = "") -> str:
     return ""
 
 
-def sdk_available() -> bool:
-    """MoviePilot v3.3.6+ 才有 app.sdk.notification；旧宿主下要能安全退场。"""
-    try:
-        import app.sdk.notification  # noqa: F401
-    except Exception:
-        return False
-    return True
-
-
 def notification_types() -> List[Any]:
     """Return the static PluginNotificationType declarations for get_notification_types()."""
-    try:
-        from app.sdk.notification import PluginNotificationSample, PluginNotificationType
-    except Exception:
-        return []
+    from app.sdk.notification import PluginNotificationSample, PluginNotificationType
 
     return [
         PluginNotificationType(
