@@ -27,6 +27,7 @@ from .application import subscribe_reminder as _subscribe_reminder
 from .application import update_governance as _update_governance
 from .domain import dashboard_schema as _dashboard_schema
 from .domain import formatters as _formatters
+from .domain import notification_sdk as _notification_sdk
 from .infrastructure import mp_api as _mp_api
 from .infrastructure import legacy_agentopsassistant as _legacy_agentopsassistant
 from .infrastructure import plugin_ops as _plugin_ops
@@ -39,7 +40,7 @@ class Signal(_notice_actions.NoticeActionsMixin, _notice_render.NoticeRenderMixi
 
     # The official market gate reads this literal from the class body of
     # __init__.py, so it cannot live only on RuntimeStateMixin.
-    plugin_version = "3.3.2"
+    plugin_version = "3.4.0"
 
     @eventmanager.register(EventType.PluginAction)
     def handle_command(self, event: Event = None):
@@ -72,3 +73,7 @@ class Signal(_notice_actions.NoticeActionsMixin, _notice_render.NoticeRenderMixi
     @eventmanager.register(EventType.WebhookMessage)
     def on_webhook_message(self, event: Event = None):
         return _events.EventsMixin.on_webhook_message(self, event)
+
+    def get_notification_types(self):
+        """声明 Signal 的插件通知类型（纯静态，不读实例状态）。"""
+        return _notification_sdk.notification_types()
