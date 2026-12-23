@@ -162,9 +162,18 @@ class TgConsoleRenderMixin:
                 if not state.get("message_id"):
                     return
                 jobs = state.get("update_jobs") if isinstance(state.get("update_jobs"), dict) else {}
-                state["update_jobs"] = expire_update_jobs(jobs, now=time.time())
+                expired_jobs = expire_update_jobs(jobs, now=time.time())
+                state["update_jobs"] = expired_jobs
                 self._save_tg_console_state(state)
                 self._tg_console_upsert_card(token, chat_id, state, generation=generation)
+            # _tg_console_state 读取时就会把过期运行任务转 failed 并给出 10 分钟展示期；
+            # 到点必须再排一次重绘，否则失败行会挂到下一次整点刷新。
+            for job_kind, job in (expired_jobs or {}).items():
+                if not isinstance(job, dict) or str(job.get("phase") or "") != "failed":
+                    continue
+                retry_at = float(job.get("expires_at") or 0)
+                if retry_at > time.time():
+                    self._schedule_update_center_expiry(job_kind, retry_at, token, chat_id)
 
         try:
             timer = threading.Timer(delay, cleanup)
@@ -1043,7 +1052,7 @@ class TgConsoleRenderMixin:
         }]
 
     def _v7_identity(self) -> Dict[str, str]:
-        version = str(getattr(self, "plugin_version", "3.4.2") or "3.4.2")
+        version = str(getattr(self, "plugin_version", "3.4.3") or "3.4.3")
         # 与定稿模板一致：头部时间带日期（09-26 14:08），不是只有时分。
         return {"version": version if version.startswith("v") else f"v{version}",
                 "refreshed_at": datetime.now().strftime("%m-%d %H:%M")}

@@ -1130,6 +1130,7 @@ class UpdateGovernanceMixin:
                 "message": message, "error": "", "updated_at": time.time(),
                 "items": [candidate] if candidate else [],
             })
+            updated_job = dict((state.get("update_jobs") or {}).get("plugin_update") or {})
             feed_set = getattr(self, "_fusion_action_feed_set", None)
             if callable(feed_set):
                 feed_set(state, f"self-update:{plugin_id}", "plugin_update",
@@ -1144,8 +1145,24 @@ class UpdateGovernanceMixin:
             except Exception:
                 token = chat_id = ""
         upsert = getattr(self, "_tg_console_upsert_card", None)
-        if callable(upsert) and token and chat_id:
-            upsert(token, chat_id, state, generation=getattr(self, "_runtime_generation", 0))
+        if token and chat_id:
+            # 走统一更新中心 hook，让结果行与普通更新共用同一套同步/到期重绘。
+            hook = getattr(self, "_update_center_job_changed", None)
+            if callable(hook):
+                hook("plugin_update", updated_job, state)
+            elif callable(upsert):
+                upsert(token, chat_id, state, generation=getattr(self, "_runtime_generation", 0))
+                center_schedule = getattr(self, "_schedule_update_center_expiry", None)
+                expires_at = float(updated_job.get("expires_at") or 0)
+                if expires_at > 0 and callable(center_schedule):
+                    center_schedule("plugin_update", expires_at, token, chat_id)
+            status_schedule = getattr(self, "_schedule_fusion_status_expiry", None)
+            if callable(status_schedule):
+                status_schedule(
+                    f"self-update:{plugin_id}", token, chat_id,
+                    getattr(self, "_runtime_generation", 0),
+                    delay_seconds=None if success else getattr(self, "FUSION_ERROR_STATUS_EXPIRY_DELAY", 600),
+                )
         return True
 
     def _self_update_report_notice(self, record: Dict[str, Any], *, success: bool, version: str,

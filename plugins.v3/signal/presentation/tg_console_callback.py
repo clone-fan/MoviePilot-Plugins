@@ -249,6 +249,8 @@ class TgConsoleCallbackMixin:
         except Exception:
             self._fusion_action_feed_set(state, action_id, kind, label, "error", "后台任务未能启动，请重试。")
             self._save_tg_console_state(state)
+            self._schedule_fusion_status_expiry(action_id, token, chat_id, generation,
+                                                delay_seconds=self.FUSION_ERROR_STATUS_EXPIRY_DELAY)
             return False
         return True
 
@@ -273,8 +275,13 @@ class TgConsoleCallbackMixin:
                 state["moviepilot_update_panel"] = context["moviepilot_update_panel"]
             job_patch = context.get("update_job_patch")
             if isinstance(job_patch, dict) and isinstance(job_patch.get("patch"), dict):
-                state["update_jobs"] = set_update_job(state.get("update_jobs"), str(job_patch.get("kind") or "mp_update"),
+                job_kind = str(job_patch.get("kind") or "mp_update")
+                state["update_jobs"] = set_update_job(state.get("update_jobs"), job_kind,
                                                        job_patch["patch"], now=time.time())
+                patched_job = (state.get("update_jobs") or {}).get(job_kind) or {}
+                patched_expires_at = float(patched_job.get("expires_at") or 0)
+                if patched_expires_at > 0 and callable(getattr(self, "_schedule_update_center_expiry", None)):
+                    self._schedule_update_center_expiry(job_kind, patched_expires_at, token, chat_id)
             elif kind in {"plugin_update", "market_update"}:
                 candidate_items = []
                 phase = "success" if ok else "failed"
@@ -325,6 +332,9 @@ class TgConsoleCallbackMixin:
                     self._emit_console_notice("Signal 融合卡刷新", "刷新完成，卡片内容没有变化", "info")
         if settled:
             self._schedule_fusion_status_expiry(action_id, token, chat_id, generation)
+        else:
+            self._schedule_fusion_status_expiry(action_id, token, chat_id, generation,
+                                                delay_seconds=self.FUSION_ERROR_STATUS_EXPIRY_DELAY)
         if (context.get("moviepilot_update_panel") or {}).get("phase") == "downloading":
             self._schedule_fusion_moviepilot_progress(context, generation, token, chat_id)
 
@@ -344,6 +354,10 @@ class TgConsoleCallbackMixin:
             self._fusion_action_feed_set(state, "interaction-recovery", "interaction", "操作提示", "error", message)
             self._save_tg_console_state(state)
             self._tg_console_upsert_card(token, chat_id, state)
+        self._schedule_fusion_status_expiry(
+            "interaction-recovery", token, chat_id, getattr(self, "_runtime_generation", 0),
+            delay_seconds=self.FUSION_ERROR_STATUS_EXPIRY_DELAY,
+        )
         return False
 
     def _refresh_fusion_moviepilot_progress(self, context, generation, token, chat_id):
@@ -432,13 +446,21 @@ class TgConsoleCallbackMixin:
     # 成功状态行在卡片上停留的秒数；到点后自动重绘一次把它去掉。
     # 只做短暂停留：用户看得见结果，又不会一直挂着一张「框」。
     FUSION_STATUS_EXPIRY_DELAY = 20
+    # 失败状态行按契约保留 10 分钟；同样需要到点重绘，不能只靠下一次碰运气渲染。
+    FUSION_ERROR_STATUS_EXPIRY_DELAY = 600
 
-    def _schedule_fusion_status_expiry(self, action_id: str, token: str, chat_id: str, generation: int) -> None:
-        """成功提示自动下线：延迟一次重绘，避免结果行一直挂在卡片上。"""
+    def _schedule_fusion_status_expiry(self, action_id: str, token: str, chat_id: str, generation: int,
+                                       delay_seconds: Optional[float] = None) -> None:
+        """状态行自动下线：延迟一次重绘，避免结果行一直挂在卡片上。"""
         try:
-            delay = max(5.0, float(getattr(self, "FUSION_STATUS_EXPIRY_DELAY", 20)))
+            if delay_seconds is None:
+                delay = max(5.0, float(getattr(self, "FUSION_STATUS_EXPIRY_DELAY", 20)))
+            else:
+                delay = max(5.0, float(delay_seconds))
         except (TypeError, ValueError):
             delay = 20.0
+        # 定时器只能清理排定时刻之前的那条状态行；同 id 的新动作更新后，旧定时器不得误删新结果。
+        scheduled_at = time.time()
 
         def cleanup() -> None:
             if self._should_cancel(generation):
@@ -451,7 +473,8 @@ class TgConsoleCallbackMixin:
                 kept = [item for item in feed
                         if not (isinstance(item, dict)
                                 and str(item.get("id") or "") == str(action_id)
-                                and str(item.get("status") or "") != "running")]
+                                and str(item.get("status") or "") != "running"
+                                and float(item.get("updated_at") or 0) <= scheduled_at)]
                 if len(kept) == len(feed):
                     return
                 state["fusion_action_feed"] = kept
@@ -523,6 +546,9 @@ class TgConsoleCallbackMixin:
         item = next((x for x in feed if isinstance(x, dict) and str(x.get("id") or "") == action_id), None)
         if not isinstance(item, dict):
             return False
+        # 只收尾仍在运行的标记：旧 success/error 不能再被一次普通点击复活成新结果。
+        if str(item.get("status") or "") != "running":
+            return False
         cls._fusion_action_feed_set(
             state, action_id, str(item.get("kind") or "card_refresh"),
             str(item.get("label") or "更新栏目"), "success" if ok else "error",
@@ -567,12 +593,22 @@ class TgConsoleCallbackMixin:
                 if changed or finished:
                     self._tg_console_upsert_card(token, chat_id, state, generation=generation)
                 self._save_tg_console_state(state)
+                if finished:
+                    self._schedule_fusion_status_expiry(
+                        action_id, token, chat_id, generation,
+                        delay_seconds=None if ok else self.FUSION_ERROR_STATUS_EXPIRY_DELAY,
+                    )
             except Exception as err:
                 try:
                     state = self._tg_console_state(chat_id=chat_id)
-                    self._fusion_tab_action_finish(state, action_id, False)
+                    failed = self._fusion_tab_action_finish(state, action_id, False)
                     state["last_error"] = f"页签后台采集失败：{self._telegram_safe_error(err, limit=300)}"
                     self._save_tg_console_state(state)
+                    if failed:
+                        self._schedule_fusion_status_expiry(
+                            action_id, token, chat_id, generation,
+                            delay_seconds=self.FUSION_ERROR_STATUS_EXPIRY_DELAY,
+                        )
                 except Exception:
                     pass
 
