@@ -14,8 +14,9 @@ ACTIONS = {"details", "back", "page", "install", "remind", "ignore", "mp", "refr
 ACTIVE = {"running", "pending", "uncertain"}
 
 
-def callback_data(nonce, action, index=None):
-    value = f"[PLUGIN]Signal|sn1:{nonce}:{action}"
+def callback_data(nonce, action, index=None, *, plugin_id="Signal"):
+    owner_id = str(plugin_id or "Signal").strip() or "Signal"
+    value = f"[PLUGIN]{owner_id}|sn1:{nonce}:{action}"
     if index is not None:
         value += f":{int(index)}"
     if len(value.encode("utf-8")) > 64:

@@ -129,7 +129,13 @@ class NoticeActionsMixin:
             try:
                 if self._should_cancel(generation):
                     return False
-                message_id = notice_transport.telegram_message(self, target, text, buttons, record.get("message_id"))
+                sender = notice_transport.telegram_message
+                if getattr(sender, "__signal_supports_rich__", False):
+                    rich_builder = getattr(self, "_notice_render_rich", None)
+                    rich_payload = rich_builder(record, rendered_text=text) if callable(rich_builder) else None
+                    message_id = sender(self, target, text, buttons, record.get("message_id"), rich_message=rich_payload)
+                else:
+                    message_id = sender(self, target, text, buttons, record.get("message_id"))
                 if not message_id:
                     raise RuntimeError("通知缺少消息标识")
                 if self._should_cancel(generation):

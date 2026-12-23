@@ -109,6 +109,8 @@
   font-weight: var(--aoa-type-body-font-weight);
   line-height: var(--aoa-type-body-line-height);
   letter-spacing: var(--aoa-type-body-letter-spacing);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 
   /* 外框：MP 原生 app-surface 优先，Vuetify token 作为安全 fallback */
   --aoa-radius-pill: 999px;
@@ -311,6 +313,7 @@
   min-inline-size: 0;
   min-block-size: 0;
   padding: var(--aoa-plugin-shell-padding);
+  padding-bottom: max(var(--aoa-plugin-shell-padding), calc(env(safe-area-inset-bottom, 0px) + var(--mp-bottom-clearance, 0px)));
   overflow: hidden;
   border: var(--aoa-plugin-shell-border);
   border-radius: var(--aoa-plugin-shell-radius);

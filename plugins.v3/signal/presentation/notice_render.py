@@ -1,5 +1,6 @@
-"""Small contextual keyboards; never a Telegram control menu."""
+"""Small contextual keyboards and Apple-grade RichMessage cards for ordinary notices."""
 from ..domain.notice_actions import PAGE_SIZE, callback_data, split_text
+from ..domain.rich_notification import build_interactive_notice_rich_message
 
 
 class NoticeRenderMixin:
@@ -9,13 +10,31 @@ class NoticeRenderMixin:
         if (str(record.get("kind") or "") == "plugin_update"
                 and bool(getattr(self, "_plugin_auto_install_enabled", False))):
             kwargs["manual_plugin_actions"] = False
+        kwargs.setdefault("plugin_id", self.__class__.__name__ if self.__class__.__name__ != "NoticeHarness" else "Signal")
         return render_notice(record, **kwargs)
 
+    def _notice_render_rich(self, record, *, rendered_text: str):
+        status = str(record.get("status") or "ready")
+        page_info = ""
+        body_text = str(rendered_text or "")
+        if record.get("view") == "details" and status not in {"running", "pending", "uncertain", "handed_off"}:
+            pages = split_text(record.get("detail") or str(record.get("text") or ""))
+            page = min(max(int(record.get("page", 0)), 0), len(pages) - 1)
+            page_info = f"第 {page + 1}/{len(pages)} 页"
+            suffix = f"\n\n{page_info}"
+            if body_text.endswith(suffix):
+                body_text = body_text[: -len(suffix)]
+        return build_interactive_notice_rich_message(
+            record,
+            rendered_text=body_text,
+            page_info=page_info,
+        )
 
-def render_notice(record, *, native_update=False, host_url="", manual_plugin_actions=True):
+
+def render_notice(record, *, native_update=False, host_url="", manual_plugin_actions=True, plugin_id="Signal"):
     nonce = record["nonce"]
     def button(text, action, index=None):
-        return {"text": text, "callback_data": callback_data(nonce, action, index)}
+        return {"text": text, "callback_data": callback_data(nonce, action, index, plugin_id=plugin_id)}
     text = str(record.get("text") or "")
     status = record.get("status", "ready")
     if status in {"running", "pending", "uncertain", "handed_off"}:

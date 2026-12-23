@@ -472,10 +472,12 @@ class SiteStatsMixin:
                     if len(alertable_checks) == 1
                     else f"Signal - 健康巡查发现 {len(alertable_checks)} 项异常"
                 )
+                failure_lines = self._health_failure_lines({"checks": alertable_checks})
+                from ..domain.rich_notification import build_health_check_rich
                 self._notify_fusion_task_outcome(
                     mtype=self._notification_type(self._health_check_notify_type),
                     title=title,
-                    text="\n".join([f"发现 {len(alertable_checks)} 项异常", *self._health_failure_lines({"checks": alertable_checks})]),
+                    text="\n".join([f"发现 {len(alertable_checks)} 项异常", *failure_lines]),
                     outcome=f"巡检发现 {len(alertable_checks)} 项异常",
                     success=False,
                     component="health_check",
@@ -490,10 +492,18 @@ class SiteStatsMixin:
                     ),
                     notification_cooldown=ordinary_scheduled,
                     notification_manual=notify,
+                    rich_spec=build_health_check_rich(
+                        data,
+                        alertable_checks=alertable_checks,
+                        failure_lines=failure_lines,
+                        title=title,
+                        success=False,
+                    ),
                 )
         elif success and complete and (
             scheduled or (notify and self._health_check_completion_notify_enabled)
         ) and not self._fusion_notify_enabled:
+            from ..domain.rich_notification import build_health_check_rich
             self._notify_fusion_task_outcome(
                 mtype=self._notification_type(
                     self._health_check_completion_notify_type
@@ -512,8 +522,10 @@ class SiteStatsMixin:
                 notification_target="health_check",
                 notification_notify_noop=self._health_check_completion_notify_enabled,
                 notification_manual=notify,
+                rich_spec=build_health_check_rich(data, title="Signal - 健康巡查完成", text=text, success=True),
             )
         elif success and complete and self._health_check_completion_notify_enabled:
+            from ..domain.rich_notification import build_health_check_rich
             self._notify_fusion_task_outcome(
                 mtype=self._notification_type(self._health_check_completion_notify_type),
                 title="Signal - 健康巡查完成",
@@ -524,6 +536,7 @@ class SiteStatsMixin:
                 task_key="health_check",
                 task_group="维护任务",
                 affected_owner="health",
+                rich_spec=build_health_check_rich(data, title="Signal - 健康巡查完成", text=text, success=True),
             )
         return success
     def _get_today_transfers_locked(self) -> List[str]:

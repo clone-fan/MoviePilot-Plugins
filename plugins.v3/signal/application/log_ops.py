@@ -44,6 +44,7 @@ class LogOpsMixin:
                     if success
                     else f"日志清理执行失败：已处理 {cleaned} 个，失败 {len(data.get('errors') or [])} 个"
                 )
+                from ..domain.rich_notification import build_log_clean_rich
                 self._notify_fusion_task_outcome(
                     mtype=self._notification_type(self._log_clean_notify_type),
                     title="日志清理",
@@ -61,6 +62,7 @@ class LogOpsMixin:
                     ),
                     notification_cooldown=notification_cooldown,
                     notification_manual=notify,
+                    rich_spec=build_log_clean_rich(data, title="日志清理", text=text),
                 )
             self._save_task_result("日志清理", success, 0 if success else 1, text)
             return success
@@ -70,6 +72,7 @@ class LogOpsMixin:
                 notify
                 or (scheduled and not getattr(self, "_fusion_notify_enabled", False))
             ) and self._task_outcome_notification_enabled(self._log_clean_notify):
+                from ..domain.rich_notification import build_log_clean_rich
                 self._notify_fusion_task_outcome(
                     mtype=self._notification_type(self._log_clean_notify_type),
                     title="日志清理异常",
@@ -84,6 +87,7 @@ class LogOpsMixin:
                     notification_fingerprint=self._notification_error_fingerprint(err),
                     notification_cooldown=True,
                     notification_manual=notify,
+                    rich_spec=build_log_clean_rich(title="日志清理异常", text=f"日志清理执行失败：{err}", error=err),
                 )
             logger.error(f"Signal 日志清理执行失败：{err}")
             return False

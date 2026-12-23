@@ -228,6 +228,79 @@ class PluginContractMixin:
         }
         return cols, attrs, []
 
+    def get_widget_data(self, key: str = "") -> Any:
+        """返回 MoviePilot v3.3.6+ 移动端三端桌面小组件只读快照（零外网 I/O）。"""
+        if not self.get_state():
+            return None
+        from ..domain import widget_snapshot
+
+        widget_key = str(key or "overview").strip() or "overview"
+        plugin_id = self.__class__.__name__
+        plugin_name = getattr(self, "plugin_name", None) or plugin_id
+
+        def _safe_read(data_key: str) -> Dict[str, Any]:
+            try:
+                raw = self.get_data(data_key)
+                return dict(raw) if isinstance(raw, dict) else {}
+            except Exception:
+                return {}
+
+        site_snapshot = {}
+        try:
+            reader = getattr(self, "_site_increment_snapshot", None)
+            if callable(reader):
+                raw_sites = reader(refresh_result=None)
+                if isinstance(raw_sites, dict):
+                    site_snapshot = raw_sites
+        except Exception:
+            site_snapshot = {}
+
+        if widget_key in {"sites", "site"}:
+            snap = widget_snapshot.build_sites_widget(
+                plugin_id=plugin_id,
+                plugin_name=plugin_name,
+                site_snapshot=site_snapshot,
+            )
+            snap["widget_key"] = widget_key
+            return snap
+        if widget_key not in {"overview", "actions", ""}:
+            return None
+
+        health_record = _safe_read("last_health_check")
+        fusion_state = _safe_read("tg_console_state")
+        task_rows: List[Dict[str, Any]] = []
+        try:
+            snap_fn = getattr(self, "_task_snapshot", None)
+            if callable(snap_fn):
+                task_rows = list(snap_fn() or [])
+        except Exception:
+            task_rows = []
+        snap = widget_snapshot.build_overview_widget(
+            plugin_id=plugin_id,
+            plugin_name=plugin_name,
+            health_record=health_record,
+            site_snapshot=site_snapshot,
+            fusion_state=fusion_state,
+            task_rows=task_rows,
+        )
+        if widget_key == "actions":
+            snap["widget_key"] = "actions"
+            snap["title"] = "Signal 快捷操作"
+        return snap
+
+    def close(self) -> None:
+        """显式资源释放钩子：关闭常驻 Telegram Keep-Alive 线程与 HTTP 会话。
+
+        MoviePilot 停机序列会先调用 ``close()`` 再调用 ``stop_service()``，
+        因此这里只释放连接池资源，由 ``stop_service()`` 负责定时器与调度注销，避免重复停机。
+        """
+        closer = getattr(self, "_close_telegram_http_session", None)
+        if callable(closer):
+            try:
+                closer()
+            except Exception as err:
+                logger.warning(f"Signal Telegram HTTP 会话关闭异常：{err}")
+
     def stop_service(self):
         try:
             runtime_stopped = self._stop_runtime_state()

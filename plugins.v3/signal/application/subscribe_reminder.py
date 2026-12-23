@@ -68,10 +68,12 @@ class SubscribeReminderMixin:
                     component="subscribe_reminder",
                 ))
             elif scheduled:
+                from ..domain.rich_notification import build_subscribe_reminder_rich
                 notification_status = "error" if snapshot.is_partial else ("changed" if items else "noop")
+                notice_title = "Signal - 订阅追新部分失败" if snapshot.is_partial else "Signal - 订阅追新"
                 self._notify_fusion_task_outcome(
                     mtype=mtype,
-                    title="Signal - 订阅追新部分失败" if snapshot.is_partial else "Signal - 订阅追新",
+                    title=notice_title,
                     text=body,
                     outcome=partial_message or (f"今日订阅追新 {len(items)} 项" if items else "今日订阅追新暂无更新"),
                     success=not snapshot.is_partial,
@@ -91,17 +93,36 @@ class SubscribeReminderMixin:
                         if items or snapshot.is_partial else ""
                     ),
                     notification_cooldown=bool(items) or snapshot.is_partial,
+                    rich_spec=build_subscribe_reminder_rich(
+                        items,
+                        is_partial=snapshot.is_partial,
+                        partial_message=partial_message,
+                        business_date=str(snapshot.business_date or ""),
+                        title=notice_title,
+                        text=body,
+                    ),
                 )
             else:
+                from ..domain.rich_notification import build_subscribe_reminder_rich
                 self._notify_or_console(
                     mtype=mtype,
                     title="Signal - 订阅追新",
                     text=body,
+                    component="subscribe_reminder",
+                    rich_spec=build_subscribe_reminder_rich(
+                        items,
+                        is_partial=snapshot.is_partial,
+                        partial_message=partial_message,
+                        business_date=str(snapshot.business_date or ""),
+                        title="Signal - 订阅追新",
+                        text=body,
+                    ),
                 )
             self._save_task_result(name, not snapshot.is_partial, 1 if snapshot.is_partial else 0, body)
             return not snapshot.is_partial
         except Exception as err:
             self._save_task_result(name, False, -1, str(err))
+            from ..domain.rich_notification import build_subscribe_reminder_rich
             self._notify_fusion_task_outcome(
                 mtype=mtype,
                 title="Signal - 订阅追新异常",
@@ -115,6 +136,7 @@ class SubscribeReminderMixin:
                 notification_target="daily_updates",
                 notification_fingerprint=self._notification_error_fingerprint(err),
                 notification_cooldown=True,
+                rich_spec=build_subscribe_reminder_rich(title="Signal - 订阅追新异常", text=f"订阅追新执行失败：{err}", error=err),
             )
             logger.error(f"Signal 订阅追新推送失败：{err}")
             return False

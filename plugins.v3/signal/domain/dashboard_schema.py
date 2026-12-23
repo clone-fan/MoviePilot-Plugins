@@ -56,7 +56,7 @@ class DashboardSchemaMixin:
             get_all = getattr(data_oper, "get_data_all", None)
             if not callable(get_all):
                 raise
-            rows = get_all("Signal") or []
+            rows = get_all(self.__class__.__name__) or []
             matches = [
                 row for row in rows
                 if str(self._dashboard_row_value(row, "key", "") or "") == key
@@ -176,8 +176,8 @@ class DashboardSchemaMixin:
         return {"component": "VCol", "props": {"cols": 12, "md": 6}, "content": [{"component": "VCard", "props": {"variant": "tonal", "color": color, "class": "h-100"}, "content": [{"component": "VCardTitle", "props": {"class": "text-subtitle-2"}, "content": [{"component": "VIcon", "props": {"icon": icon, "class": "mr-2"}}, {"component": "span", "text": title}]}, {"component": "VCardText", "content": chips}]}]}
 
     @staticmethod
-    def _action_button(text: str, icon: str, color: str, api_path: str) -> dict:
-        return {"component": "VCol", "props": {"cols": 12, "md": 4}, "content": [{"component": "VBtn", "props": {"block": True, "variant": "tonal", "color": color, "prepend-icon": icon, "class": "text-none mb-2"}, "text": text, "events": {"click": {"api": f"plugin/Signal/{api_path}", "method": "post"}}}]}
+    def _action_button(text: str, icon: str, color: str, api_path: str, plugin_id: str = "Signal") -> dict:
+        return {"component": "VCol", "props": {"cols": 12, "md": 4}, "content": [{"component": "VBtn", "props": {"block": True, "variant": "tonal", "color": color, "prepend-icon": icon, "class": "text-none mb-2"}, "text": text, "events": {"click": {"api": f"plugin/{plugin_id}/{api_path}", "method": "post"}}}]}
 
     @staticmethod
     def _alert(kind: str, text: str) -> dict:

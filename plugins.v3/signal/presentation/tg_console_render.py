@@ -152,10 +152,18 @@ class TgConsoleRenderMixin:
                 previous.cancel()
             except Exception:
                 pass
+            untrack = getattr(self, "_untrack_runtime_timer", None)
+            if callable(untrack):
+                untrack(previous)
         delay = max(1.0, expires_at - time.time())
         generation = getattr(self, "_runtime_generation", 0)
+        timer_holder: List[Any] = []
 
         def cleanup() -> None:
+            if timer_holder:
+                untrack = getattr(self, "_untrack_runtime_timer", None)
+                if callable(untrack):
+                    untrack(timer_holder[0])
             logger.debug(f"Signal 更新中心状态到期重绘：kind={kind} expires_at={expires_at}")
             with self._tg_console_card_lock:
                 state = self._tg_console_state(chat_id=chat_id)
@@ -179,10 +187,18 @@ class TgConsoleRenderMixin:
             timer = threading.Timer(delay, cleanup)
             timer.daemon = True
             timer.name = f"Signal-update-center-expiry-{kind}"
+            timer_holder.append(timer)
+            track = getattr(self, "_track_runtime_timer", None)
+            if callable(track):
+                track(timer)
             timer.start()
             timers[kind] = timer
         except Exception:
             timers.pop(kind, None)
+            if timer_holder:
+                untrack = getattr(self, "_untrack_runtime_timer", None)
+                if callable(untrack):
+                    untrack(timer_holder[0])
             logger.warning(f"Signal 更新中心过期重绘定时器未能启动：{kind}")
 
     def _v7_card_buttons(self, state: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -1052,7 +1068,7 @@ class TgConsoleRenderMixin:
         }]
 
     def _v7_identity(self) -> Dict[str, str]:
-        version = str(getattr(self, "plugin_version", "3.4.3") or "3.4.3")
+        version = str(getattr(self, "plugin_version", "3.5.0") or "3.5.0")
         # 与定稿模板一致：头部时间带日期（09-26 14:08），不是只有时分。
         return {"version": version if version.startswith("v") else f"v{version}",
                 "refreshed_at": datetime.now().strftime("%m-%d %H:%M")}

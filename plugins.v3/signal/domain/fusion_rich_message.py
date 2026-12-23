@@ -1,8 +1,10 @@
 """Telegram explicit-block renderer for the V7 Fusion card."""
 
+import html as html_lib
 import re
 from copy import deepcopy
 from typing import Any, Dict, Iterable, List, Optional, Sequence
+from urllib.parse import urlsplit
 
 from .fusion_completion import normalize_completion_tasks
 from .fusion_composition import _site_count_label, update_change_count
@@ -657,9 +659,8 @@ def _overview_blocks(card: Dict[str, Any], modules: Dict[str, Any]) -> List[Dict
     rows, hint, counts = _overview_attention(modules)
     if rows:
         inner: List[Dict[str, Any]] = [
-            _table([_cell({"type": "bold", "text": "需要注意"}, "left"),
+            _table([_cell({"type": "bold", "text": "⚠️ 需要注意"}, "left"),
                     _cell(_a_text(_attention_count_text(counts)), "right")]),
-            {"type": "heading", "text": "⚠️ 需要注意", "size": 3},
             _multirow_table([[_cell(left, "left"), _cell(_a_text(right), "right")] for left, right in rows]),
         ]
         if hint:
@@ -834,3 +835,163 @@ def _site_section_cells(module: Dict[str, Any]) -> List[List[Dict[str, Any]]]:
                 continue
             site_rows.append([_cell(left, "left"), _cell(_a_text(right), "right")])
     return site_rows
+
+
+def _safe_rich_href(url: Any) -> str:
+    raw = str(url or "").strip()
+    if not raw or any(ch.isspace() for ch in raw):
+        return ""
+    try:
+        parsed = urlsplit(raw)
+    except Exception:
+        return ""
+    if parsed.scheme in {"http", "https"} and parsed.netloc and parsed.username is None and parsed.password is None:
+        return raw
+    return ""
+
+
+def _inline_to_mp_html(node: Any) -> str:
+    """Convert Bot API 10.1/10.2 RichText inline node to MoviePilot RICH_HTML inline tags."""
+    if node is None:
+        return ""
+    if isinstance(node, str):
+        return html_lib.escape(node, quote=False).replace("\n", "<br>")
+    if isinstance(node, list):
+        return "".join(_inline_to_mp_html(item) for item in node)
+    if not isinstance(node, dict):
+        return html_lib.escape(str(node), quote=False).replace("\n", "<br>")
+    kind = str(node.get("type") or "").strip().lower()
+    inner = _inline_to_mp_html(node.get("text"))
+    if not inner and kind not in {"br"}:
+        return ""
+    tag_map = {
+        "bold": "b",
+        "italic": "i",
+        "underline": "u",
+        "strikethrough": "s",
+        "code": "code",
+        "marked": "mark",
+        "subscript": "sub",
+        "superscript": "sup",
+        "spoiler": "tg-spoiler",
+    }
+    if kind in tag_map:
+        tag = tag_map[kind]
+        return f"<{tag}>{inner}</{tag}>"
+    if kind == "url":
+        href = _safe_rich_href(node.get("url"))
+        if href:
+            return f'<a href="{html_lib.escape(href, quote=True)}">{inner}</a>'
+        return inner
+    if kind == "hashtag":
+        return f"<code>{inner}</code>"
+    return inner
+
+
+def _block_to_mp_html(block: Any) -> str:
+    """Convert one explicit InputRichBlock into strict MoviePilot RICH_HTML whitelist tags."""
+    if not isinstance(block, dict):
+        return ""
+    kind = str(block.get("type") or "").strip().lower()
+    if kind == "divider":
+        return "<hr>"
+    if kind == "heading":
+        try:
+            size = min(6, max(1, int(block.get("size") or 3)))
+        except (TypeError, ValueError):
+            size = 3
+        content = _inline_to_mp_html(block.get("text"))
+        return f"<h{size}>{content}</h{size}>" if content else ""
+    if kind == "paragraph":
+        content = _inline_to_mp_html(block.get("text"))
+        return f"<p>{content}</p>" if content else ""
+    if kind == "footer":
+        content = _inline_to_mp_html(block.get("text"))
+        return f"<footer>{content}</footer>" if content else ""
+    if kind == "pre":
+        text = html_lib.escape(str(block.get("text") or ""), quote=False)
+        return f"<pre><code>{text}</code></pre>" if text else ""
+    if kind == "blockquote":
+        inner = "".join(_block_to_mp_html(child) for child in (block.get("blocks") or []))
+        return f"<blockquote>{inner}</blockquote>" if inner else ""
+    if kind == "details":
+        summary = _inline_to_mp_html(block.get("summary")) or "详情"
+        inner = "".join(_block_to_mp_html(child) for child in (block.get("blocks") or []))
+        if not inner:
+            return ""
+        open_attr = " open" if block.get("is_open") else ""
+        return f"<details{open_attr}><summary>{summary}</summary>{inner}</details>"
+    if kind == "list":
+        li_parts: List[str] = []
+        for item in block.get("items") or []:
+            if not isinstance(item, dict):
+                continue
+            item_blocks = [_block_to_mp_html(child) for child in (item.get("blocks") or [])]
+            body = "".join(part for part in item_blocks if part)
+            if not body:
+                continue
+            prefix = ""
+            if item.get("has_checkbox"):
+                prefix = '<input type="checkbox" checked>' if item.get("is_checked") else '<input type="checkbox">'
+            li_parts.append(f"<li>{prefix}{body}</li>")
+        return f"<ul>{''.join(li_parts)}</ul>" if li_parts else ""
+    if kind == "table":
+        rows = block.get("cells") or []
+        tr_parts: List[str] = []
+        for row in rows:
+            if not isinstance(row, list):
+                continue
+            td_parts: List[str] = []
+            for cell in row:
+                if not isinstance(cell, dict):
+                    continue
+                content = _inline_to_mp_html(cell.get("text"))
+                span_attr = ""
+                try:
+                    colspan = int(cell.get("colspan") or 1)
+                except (TypeError, ValueError):
+                    colspan = 1
+                if 2 <= colspan <= 20:
+                    span_attr = f' colspan="{colspan}"'
+                td_parts.append(f"<td{span_attr}>{content}</td>")
+            if td_parts:
+                tr_parts.append(f"<tr>{''.join(td_parts)}</tr>")
+        if not tr_parts:
+            return ""
+        attrs = []
+        if block.get("is_bordered"):
+            attrs.append("bordered")
+        if block.get("is_striped"):
+            attrs.append("striped")
+        if block.get("is_compact"):
+            attrs.append("compact")
+        attr_text = (" " + " ".join(attrs)) if attrs else ""
+        return f"<table{attr_text}><tbody>{''.join(tr_parts)}</tbody></table>"
+    # In-card `buttons` blocks are interactive controls, excluded from static RICH_HTML body.
+    return ""
+
+
+def fusion_rich_blocks_to_html(rich_message: Any) -> str:
+    """Project a Bot API 10.1 InputRichMessage (blocks) to MoviePilot RICH_HTML.
+
+    The returned HTML conforms to MoviePilot's ``validate_telegram_rich_html``
+    whitelist so Fusion cards and interactive notices can be previewed natively
+    inside MoviePilot's rich-text preview component.
+    """
+    if not isinstance(rich_message, dict):
+        return ""
+    blocks = rich_message.get("blocks")
+    if not isinstance(blocks, list):
+        return ""
+    return "".join(_block_to_mp_html(block) for block in blocks)
+
+
+def extract_rich_buttons(rich_message: Any) -> List[List[Dict[str, Any]]]:
+    """Extract in-card ``buttons`` rows for preview rendering alongside RICH_HTML."""
+    if not isinstance(rich_message, dict):
+        return []
+    rows: List[List[Dict[str, Any]]] = []
+    for block in rich_message.get("blocks") or []:
+        if isinstance(block, dict) and block.get("type") == "buttons" and isinstance(block.get("buttons"), list):
+            rows.append([dict(item) for item in block["buttons"] if isinstance(item, dict)])
+    return rows

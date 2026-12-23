@@ -3,7 +3,7 @@
     "name": "媒体融合 Signal",
     "description": "通知汇报、数据监控、下载管理、系统维护、插件卸载，你要的全在里面。",
     "labels": "MoviePilot,媒体融合,Signal,通知汇报,数据监控,下载管理,系统维护,插件卸载,每日汇报,TG融合汇报卡,订阅追新,站点统计,健康巡查,日志清理,自动备份,更新检查,自动删种,媒体通知",
-    "version": "3.4.3",
+    "version": "3.5.0",
     "icon": "https://raw.githubusercontent.com/clone-fan/MoviePilot-Plugins/main/icons/signal.png",
     "author": "wenking",
     "author_url": "https://github.com/clone-fan",
@@ -11,6 +11,7 @@
     "system_version": ">=3.3.6",
     "release": true,
     "history": {
+      "v3.5.0": "全插件 MoviePilot v3.3.6+ 富文本通知与原生桌面小组件适配：14 类独立通知接入 NotificationContent 与实时模板变量（含富文本预览样本与内网封面保护）；4 类 Telegram 交互通知升级 Bot API 10.1 富文本卡片；融合通知卡优化单行注意区头、新增 RICH_HTML 预览投影与定时器生命周期托管；接入三端原生桌面小组件（get_widgets/get_widget_data）与 close() 连接池释放；前端补齐仪表盘 hostSdk 透传、归档原生分享、触感反馈、AbortController 卸载取消与安全区避让；新增权威开发手册与开发日记。",
       "v3.4.3": "修复融合通知卡状态行到期不消失：页签补采成功提示 20 秒自动消失、失败提示 10 分钟自动消失；补齐自更新与更新中心超时后的到期重绘，旧成功或失败提示不再被重复点击复活。",
       "v3.4.2": "MoviePilot App 适配修复：配置页保存改用宿主标准保存事件（App 里点保存不再没反应）、数据请求按当前插件实例 ID 发起（克隆实例不再错连原插件）、共享宿主 Vuetify 界面库（主题和组件加载更稳）；同时补上返回键不误退、App 文件选择器选备份、宿主可隐藏仪表盘设置按钮等 6 处适配。",
       "v3.4.1": "撤销 3.4.0 旧宿主兼容退路：删除 sdk_available 能力检测与 try-except 回退，system_version 提到 >=3.3.6",

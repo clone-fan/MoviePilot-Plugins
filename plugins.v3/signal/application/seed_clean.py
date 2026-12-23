@@ -99,6 +99,7 @@ class SeedCleanMixin:
                 notify
                 or (scheduled and not getattr(self, "_fusion_notify_enabled", False))
             ) and self._task_outcome_notification_enabled(self._seedclean_notify):
+                from ..domain.rich_notification import build_seed_clean_rich
                 self._notify_fusion_task_outcome(
                     mtype=self._notification_type(self._seedclean_notify_type),
                     title="自动删种异常",
@@ -113,6 +114,7 @@ class SeedCleanMixin:
                     notification_fingerprint=self._notification_error_fingerprint(text),
                     notification_cooldown=True,
                     notification_manual=notify,
+                    rich_spec=build_seed_clean_rich(title="自动删种异常", text=text, success=False, error=text),
                 )
             return False
         # 安全：未设置任何筛选条件时不处理，避免误伤全部种子
@@ -123,6 +125,7 @@ class SeedCleanMixin:
                 notify
                 or (scheduled and not getattr(self, "_fusion_notify_enabled", False))
             ) and self._task_outcome_notification_enabled(self._seedclean_notify):
+                from ..domain.rich_notification import build_seed_clean_rich
                 self._notify_fusion_task_outcome(
                     mtype=self._notification_type(self._seedclean_notify_type),
                     title="自动删种异常",
@@ -137,6 +140,7 @@ class SeedCleanMixin:
                     notification_fingerprint=self._notification_error_fingerprint(text),
                     notification_cooldown=True,
                     notification_manual=notify,
+                    rich_spec=build_seed_clean_rich(title="自动删种异常", text=text, success=False, error=text),
                 )
             return False
         try:
@@ -156,6 +160,7 @@ class SeedCleanMixin:
                     if success
                     else f"自动删种执行失败：成功处理 {completed} 个，失败 {failed} 项"
                 )
+                from ..domain.rich_notification import build_seed_clean_rich
                 self._notify_fusion_task_outcome(
                     mtype=self._notification_type(self._seedclean_notify_type),
                     title="自动删种",
@@ -173,6 +178,7 @@ class SeedCleanMixin:
                     ),
                     notification_cooldown=notification_cooldown,
                     notification_manual=notify,
+                    rich_spec=build_seed_clean_rich(result, title="自动删种", text=text, success=success),
                 )
             self._save_task_result(name, success, 0 if success else 1, text)
             return success
@@ -182,6 +188,7 @@ class SeedCleanMixin:
                 notify
                 or (scheduled and not getattr(self, "_fusion_notify_enabled", False))
             ) and self._task_outcome_notification_enabled(self._seedclean_notify):
+                from ..domain.rich_notification import build_seed_clean_rich
                 self._notify_fusion_task_outcome(
                     mtype=self._notification_type(self._seedclean_notify_type),
                     title="自动删种异常",
@@ -196,6 +203,7 @@ class SeedCleanMixin:
                     notification_fingerprint=self._notification_error_fingerprint(err),
                     notification_cooldown=True,
                     notification_manual=notify,
+                    rich_spec=build_seed_clean_rich(title="自动删种异常", text=f"自动删种执行失败：{err}", success=False, error=err),
                 )
             logger.error(f"Signal 自动删种执行失败：{err}")
             return False

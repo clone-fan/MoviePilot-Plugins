@@ -18,6 +18,7 @@ from app.sdk.logging import logger
 from ..domain import site_helpers
 from ..domain import telegram_secrets
 from ..domain import notification_sdk
+from ..domain import rich_notification
 from ..domain.fusion_event import FusionEvent
 from ..domain.fusion_event_ledger import normalize_actual_task_event
 
@@ -57,29 +58,56 @@ class FusionMixin:
     def _post_moviepilot_notification(self, payload: Dict[str, Any], component: Optional[str] = None, title: str = "", notice_action: Optional[Dict[str, Any]] = None) -> bool:
         if self._fusion_notify_enabled:
             data = dict(payload or {})
+            data.pop("rich_spec", None)
             event = FusionEvent.create(
                 owner=self._fusion_column_for_title(title or data.get("title", "")),
                 event_type="realtime",
                 title=title or str(data.get("title") or "融合通知"),
                 body=str(data.get("text") or ""),
                 level=self._fusion_event_level(data.get("level")),
-                payload={key: value for key, value in data.items() if key not in {"title", "text", "mtype", "level"}},
+                payload={key: value for key, value in data.items() if key not in {"title", "text", "mtype", "level", "rich_content", "template_vars"}},
                 component=component or "",
             )
             return self._emit_fusion_event(event)
-        component_key = component or self._moviepilot_notification_component(title or (payload or {}).get("title", ""))
-        notice_type = notification_sdk.notification_type_for(component_key, title or (payload or {}).get("title", ""))
-        if notice_type and isinstance(payload, dict) and not payload.get("notice_type"):
-            payload["notice_type"] = notice_type
-        ok, _ = self._runtime_gate("notification", component=component_key, name=title or "MoviePilot notification")
+        outbound = dict(payload or {})
+        rich_spec = outbound.pop("rich_spec", None)
+        skip_auto_rich = bool(outbound.pop("skip_auto_rich", False))
+        resolved_title = title or str(outbound.get("title") or "")
+        component_key = component or self._moviepilot_notification_component(resolved_title)
+        notice_type = str(outbound.get("notice_type") or notification_sdk.notification_type_for(component_key, resolved_title) or "").strip()
+        if notice_type and not outbound.get("notice_type"):
+            outbound["notice_type"] = notice_type
+        if isinstance(rich_spec, rich_notification.RichNotificationSpec):
+            if outbound.get("rich_content") is None:
+                sdk_content = rich_notification.to_sdk_notification_content(rich_spec)
+                if sdk_content is not None:
+                    outbound["rich_content"] = sdk_content
+            if outbound.get("template_vars") is None and notice_type and rich_spec.template_vars:
+                outbound["template_vars"] = rich_notification.sanitize_template_vars(rich_spec.template_vars)
+        elif outbound.get("rich_content") is None and not skip_auto_rich:
+            auto_spec = rich_notification.build_generic_rich(
+                notice_type=notice_type,
+                title=resolved_title,
+                text=str(outbound.get("text") or ""),
+            )
+            sdk_content = rich_notification.to_sdk_notification_content(auto_spec)
+            if sdk_content is not None:
+                outbound["rich_content"] = sdk_content
+        if "template_vars" in outbound:
+            sanitized_vars = rich_notification.sanitize_template_vars(outbound.get("template_vars"))
+            if notice_type and sanitized_vars:
+                outbound["template_vars"] = sanitized_vars
+            else:
+                outbound.pop("template_vars", None)
+        ok, _ = self._runtime_gate("notification", component=component_key, name=resolved_title or "MoviePilot notification")
         if not ok:
             return False
         notice_delivery = getattr(self, "_notice_deliver", None)
         if notice_action and callable(notice_delivery):
-            delivered = notice_delivery(payload, notice_action)
+            delivered = notice_delivery(outbound, notice_action)
             if delivered is not None:
                 return bool(delivered)
-        self.post_message(**(payload or {}))
+        self.post_message(**outbound)
         return True
 
     def _emit_fusion_event(self, event: FusionEvent) -> bool:
@@ -113,8 +141,19 @@ class FusionMixin:
         notification_fingerprint: str = "", notification_cooldown: bool = False,
         notification_notify_noop: bool = False, notification_manual: bool = False,
         notice_action: Optional[Dict[str, Any]] = None,
+        rich_spec: Optional[rich_notification.RichNotificationSpec] = None,
+        template_vars: Optional[Dict[str, Any]] = None,
+        link: Optional[str] = None,
     ) -> bool:
-        notice_kwargs = {"notice_action": notice_action} if notice_action else {}
+        notice_kwargs: Dict[str, Any] = {}
+        if notice_action:
+            notice_kwargs["notice_action"] = notice_action
+        if rich_spec is not None:
+            notice_kwargs["rich_spec"] = rich_spec
+        if template_vars is not None:
+            notice_kwargs["template_vars"] = template_vars
+        if link:
+            notice_kwargs["link"] = link
         # 任务文案可能夹带 Telegram 请求 URL：进通知历史/卡片前统一打码。
         text = telegram_secrets.telegram_safe_error(text, limit=2000)
         outcome = telegram_secrets.telegram_safe_error(outcome, limit=2000)
@@ -334,6 +373,7 @@ class FusionMixin:
             ("备份", "backup"),
             ("MoviePilot更新", "mp_update"),
             ("主程序更新", "mp_update"),
+            ("系统更新", "mp_update"),
             ("插件库同步", "market_update"),
             ("插件库更新", "market_update"),
             ("插件更新提醒", "plugin_update_reminder"),
@@ -342,6 +382,7 @@ class FusionMixin:
             ("自动删种", "seed_clean"),
             ("下载器助手", "downloader_helper"),
             ("订阅规则自动填充", "subfill"),
+            ("订阅规则填充", "subfill"),
             ("订阅追新", "subscribe_reminder"),
             ("媒体事件", "msgnotify"),
         )

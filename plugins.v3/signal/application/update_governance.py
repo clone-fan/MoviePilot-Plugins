@@ -358,13 +358,24 @@ class UpdateGovernanceMixin:
         if not self._task_outcome_notification_enabled(self._mp_update_scheduled_notify):
             return
         try:
+            from ..domain.rich_notification import build_mp_update_rich
+            from ..infrastructure import notice_transport
             self._notify_fusion_task_outcome(
                 mtype=self._notification_type(getattr(self, "_mp_update_notify_type", "Plugin")),
                 title=title, text=text, outcome=text, success=bool(ok),
                 component="mp_update", task_key="mp_update", task_group="更新管理",
                 affected_owner="moviepilot",
                 notification_status="changed" if ok else "error",
-                notification_target="moviepilot")
+                notification_target="moviepilot",
+                rich_spec=build_mp_update_rich(
+                    {"upgrade_dispatched": bool(ok), "upgrade_auto_install": True},
+                    title=title,
+                    text=text,
+                    success=bool(ok),
+                    error=None if ok else text,
+                    host_url=notice_transport.moviepilot_url(),
+                ),
+            )
         except Exception as err:
             logger.warning(f"Signal 系统更新通知发送失败：{telegram_secrets.telegram_safe_error(err)}")
 
@@ -1302,6 +1313,7 @@ class UpdateGovernanceMixin:
             UpdateGovernanceMixin._set_update_center_job(self, "mp_update",
                 {"phase": "failed", "message": text, "error": text}, persist=True)
             if self._task_outcome_notification_enabled(self._mp_update_scheduled_notify):
+                from ..domain.rich_notification import build_mp_update_rich
                 self._notify_fusion_task_outcome(
                     mtype=self._notification_type(self._mp_update_notify_type),
                     title="系统更新异常",
@@ -1317,6 +1329,7 @@ class UpdateGovernanceMixin:
                     notification_fingerprint=self._notification_error_fingerprint(err),
                     notification_cooldown=True,
                     notification_manual=notify,
+                    rich_spec=build_mp_update_rich(title="系统更新异常", text=text, success=False, error=err),
                 )
             self._save_task_result(result_name, False, -1, text)
             logger.error(f"Signal 系统更新检查失败：{telegram_secrets.telegram_safe_error(err)}")
@@ -1360,6 +1373,8 @@ class UpdateGovernanceMixin:
                 "upgrade_error": self._normalize_notification_error_summary(mp.get("upgrade_error") or mp.get("restart_error")),
                 "auto_error": self._normalize_notification_error_summary(mp.get("upgrade_auto_error")),
             }
+            from ..domain.rich_notification import build_mp_update_rich
+            from ..infrastructure import notice_transport
             self._notify_fusion_task_outcome(
                 mtype=self._notification_type(self._mp_update_notify_type),
                 title=title,
@@ -1380,6 +1395,14 @@ class UpdateGovernanceMixin:
                 notification_manual=notify,
                 notice_action=({"kind": "mp_update", "payload": {"checks": checks}}
                                if success and mp.get("upgrade_manual_required") else None),
+                rich_spec=build_mp_update_rich(
+                    data,
+                    title=title,
+                    text=text,
+                    success=notify_success,
+                    error=errors[0] if errors else (auto_error or None),
+                    host_url=notice_transport.moviepilot_url(),
+                ),
             )
         manual_checks = [dict(item) for item in checks
                          if isinstance(item, dict) and item.get("has_update") and not item.get("error")]
@@ -1409,11 +1432,13 @@ class UpdateGovernanceMixin:
             text = self._format_market_update_text(data)
             success = bool(data.get("success"))
             if (scheduled or notify) and self._task_outcome_notification_enabled(self._market_update_scheduled_notify):
+                from ..domain.rich_notification import build_market_update_rich
                 changed = bool(data.get("new_markets") or data.get("settings_written") or data.get("env_written"))
                 notification_status = "error" if not success else ("changed" if changed else "noop")
+                market_title = "插件库同步" if success else "插件库同步异常"
                 self._notify_fusion_task_outcome(
                     mtype=self._notification_type(self._market_update_notify_type),
-                    title="插件库同步" if success else "插件库同步异常",
+                    title=market_title,
                     text=text,
                     outcome=self._market_update_outcome(data),
                     success=success,
@@ -1427,6 +1452,7 @@ class UpdateGovernanceMixin:
                     notice_action=(dict(kind="market_update",
                                         payload={"markets": [str(item) for item in (data.get("new_markets") or [])]},
                                         detail=text) if manual_notice and success else None),
+                    rich_spec=build_market_update_rich(data, title=market_title, text=text),
                 )
             markets = [str(item) for item in (data.get("new_markets") or [])] if success else []
             _capture_fusion_update_action_if_possible(self, "market_update", {"markets": markets},
@@ -1446,6 +1472,7 @@ class UpdateGovernanceMixin:
             }, persist=True)
             self._save_task_result("插件库同步", False, -1, str(err))
             if (scheduled or notify) and self._task_outcome_notification_enabled(self._market_update_scheduled_notify):
+                from ..domain.rich_notification import build_market_update_rich
                 self._notify_fusion_task_outcome(
                     mtype=self._notification_type(self._market_update_notify_type),
                     title="插件库同步异常",
@@ -1460,6 +1487,7 @@ class UpdateGovernanceMixin:
                     notification_fingerprint=self._notification_error_fingerprint(err),
                     notification_cooldown=True,
                     notification_manual=notify,
+                    rich_spec=build_market_update_rich(title="插件库同步异常", text=str(err), error=err),
                 )
             logger.error(f"Signal 插件库同步失败：{telegram_secrets.telegram_safe_error(err)}")
             return False
@@ -1729,10 +1757,13 @@ class UpdateGovernanceMixin:
                         for item in updatable
                     ], key=lambda item: (item["id"], item["target_version"])),
                 })
+            from ..domain.rich_notification import build_plugin_update_rich
+            check_title = "插件更新检查" if check_success else "插件更新检查异常"
+            check_text = self._format_plugin_update_text(check_data, title="🔔 插件更新检查")
             self._notify_fusion_task_outcome(
                 mtype=self._notification_type(self._plugin_update_reminder_notify_type),
-                title="插件更新检查" if check_success else "插件更新检查异常",
-                text=self._format_plugin_update_text(check_data, title="🔔 插件更新检查"),
+                title=check_title,
+                text=check_text,
                 outcome=self._plugin_update_outcome(check_data),
                 success=check_success,
                 component="plugin_update_reminder",
@@ -1750,16 +1781,26 @@ class UpdateGovernanceMixin:
                          + (f"\n{item['blocked']}" if item.get('blocked') else "") for item in updatable)}
                     if check_success and updatable and not auto_install_enabled else None
                 ),
+                rich_spec=build_plugin_update_rich(
+                    check_data,
+                    title=check_title,
+                    text=check_text,
+                    auto_install=False,
+                    success=check_success,
+                ),
             )
         if (scheduled or notify) and notify_install:
+            from ..domain.rich_notification import build_plugin_update_rich
             install_success = not bool(data.get("error") or data.get("failed"))
             # 本轮没有任何成功安装时，同一失败（同插件、同目标版本、同原因）
             # 按 24 小时冷却只提醒一次；有成功结果或失败内容变化时照常通知。
             install_failed_only = not install_success and not data.get("updated")
+            install_title = "插件自动安装" if install_success else "插件自动安装异常"
+            install_text = self._format_plugin_update_text(data, title="📦 插件自动安装")
             self._notify_fusion_task_outcome(
                 mtype=self._notification_type(self._plugin_auto_install_notify_type),
-                title="插件自动安装" if install_success else "插件自动安装异常",
-                text=self._format_plugin_update_text(data, title="📦 插件自动安装"),
+                title=install_title,
+                text=install_text,
                 outcome=self._plugin_update_outcome(data),
                 success=install_success,
                 component="plugin_update_reminder",
@@ -1771,6 +1812,13 @@ class UpdateGovernanceMixin:
                 notification_fingerprint=(
                     self._plugin_install_failure_fingerprint(data) if install_failed_only else ""),
                 notification_manual=notify,
+                rich_spec=build_plugin_update_rich(
+                    data,
+                    title=install_title,
+                    text=install_text,
+                    auto_install=True,
+                    success=install_success,
+                ),
             )
         plugins = updatable if (check_success and updatable and not auto_install_enabled) else []
         _capture_fusion_update_action_if_possible(self, "plugin_update", {"plugins": plugins},

@@ -1,5 +1,5 @@
 import { importShared } from './__federation_fn_import-JrT3xvdd.js';
-import _sfc_main$1 from './__federation_expose_Dashboard-d1ZOqkyO.js';
+import _sfc_main$1 from './__federation_expose_Dashboard-ej0QNMhb.js';
 
 const {openBlock:_openBlock,createBlock:_createBlock} = await importShared('vue');
 

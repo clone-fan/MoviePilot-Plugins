@@ -152,12 +152,7 @@ def enqueue_notice(owner, nonce):
         return False
 
 
-def telegram_message(owner, target, text, buttons, message_id=None):
-    method = "editMessageText" if message_id else "sendMessage"
-    payload = {"chat_id": target["chat_id"], "text": text,
-               "reply_markup": {"inline_keyboard": buttons}, "link_preview_options": {"is_disabled": True}}
-    if message_id:
-        payload["message_id"] = int(message_id)
+def _telegram_post_method(owner, target, method, payload):
     response, session = None, None
     try:
         api_url = target.get("api_url")
@@ -171,7 +166,41 @@ def telegram_message(owner, target, text, buttons, message_id=None):
                                     timeout=15, proxies=None)
         else:
             response = owner._telegram_http_post_json(f"https://api.telegram.org/bot{target['token']}/{method}", payload, timeout=15)
-        data = response.json() if response is not None else {}
+        return response.json() if response is not None else {}
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
+        if session is not None:
+            session.close()
+
+
+def telegram_message(owner, target, text, buttons, message_id=None, *, rich_message=None):
+    use_rich = isinstance(rich_message, dict) and bool(rich_message.get("blocks"))
+    if use_rich:
+        method = "editMessageText" if message_id else "sendRichMessage"
+        payload = {"chat_id": target["chat_id"], "rich_message": rich_message,
+                   "reply_markup": {"inline_keyboard": buttons}}
+        if message_id:
+            payload["message_id"] = int(message_id)
+        if target.get("thread_id") and not message_id:
+            try:
+                payload["message_thread_id"] = int(target["thread_id"])
+            except (TypeError, ValueError):
+                pass
+    else:
+        method = "editMessageText" if message_id else "sendMessage"
+        payload = {"chat_id": target["chat_id"], "text": text,
+                   "reply_markup": {"inline_keyboard": buttons}, "link_preview_options": {"is_disabled": True}}
+        if message_id:
+            payload["message_id"] = int(message_id)
+        if target.get("thread_id") and not message_id:
+            try:
+                payload["message_thread_id"] = int(target["thread_id"])
+            except (TypeError, ValueError):
+                pass
+    try:
+        data = _telegram_post_method(owner, target, method, payload)
         if data.get("ok"):
             result = data.get("result") or {}
             return int(result.get("message_id") or message_id or 0)
@@ -180,17 +209,22 @@ def telegram_message(owner, target, text, buttons, message_id=None):
             return int(message_id)
         # A missing old message can safely receive one replacement result.
         if message_id and ("message to edit not found" in description or "message can't be edited" in description):
-            return telegram_message(owner, target, text, buttons)
+            return telegram_message(owner, target, text, buttons, rich_message=rich_message)
+        # Only fall back to plain text on explicit Bot API client/method rejection (400/404),
+        # never on 429 rate-limit, 401/403 auth errors, or 5xx transient server errors (which risk duplicates).
+        try:
+            error_code = int(data.get("error_code") or 0)
+        except (TypeError, ValueError):
+            error_code = 0
+        if use_rich and error_code in {400, 404}:
+            return telegram_message(owner, target, text, buttons, message_id, rich_message=None)
         raise RuntimeError("Telegram 未接受通知，请检查通知通道")
     except Exception:
         # requests exceptions contain the Bot URL; never propagate it to users/logs.
         raise RuntimeError("Telegram 通知发送或更新失败") from None
-    finally:
-        close = getattr(response, "close", None)
-        if callable(close):
-            close()
-        if session is not None:
-            session.close()
+
+
+telegram_message.__signal_supports_rich__ = True
 
 
 def plugin_manager_class():

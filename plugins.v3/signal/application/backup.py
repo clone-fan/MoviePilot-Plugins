@@ -223,6 +223,8 @@ class BackupMixin:
             )
             text = self._format_backup_status_text(data)
             success = bool(data.get("success"))
+            from ..domain.rich_notification import build_backup_rich
+            rich_spec = build_backup_rich(data, title="自动备份", text=text)
             if self._fusion_notify_enabled:
                 self._notify_fusion_task_outcome(
                     mtype=MessageType.Plugin,
@@ -234,6 +236,7 @@ class BackupMixin:
                     task_key="backup",
                     task_group="维护任务",
                     affected_owner="realtime-task-backup",
+                    rich_spec=rich_spec,
                 )
             elif (scheduled or notify) and self._task_outcome_notification_enabled(self._backup_notify):
                 self._notify_fusion_task_outcome(
@@ -245,6 +248,7 @@ class BackupMixin:
                     component="backup",
                     task_key="backup",
                     task_group="维护任务",
+                    rich_spec=rich_spec,
                 )
             self._save_task_result("自动备份", success, 0 if success else 1, text)
             return success
@@ -267,6 +271,7 @@ class BackupMixin:
             self._save_task_result("自动备份", False, -1, text)
             logger.error(f"Signal 自动备份执行失败：{err}")
             if (scheduled or notify) and self._task_outcome_notification_enabled(self._backup_notify):
+                from ..domain.rich_notification import build_backup_rich
                 self._notify_fusion_task_outcome(
                     mtype=self._notification_type(self._backup_notify_type),
                     title="自动备份执行异常",
@@ -276,6 +281,7 @@ class BackupMixin:
                     component="backup",
                     task_key="backup",
                     task_group="维护任务",
+                    rich_spec=build_backup_rich(self._last_backup_result, title="自动备份执行异常", text=text, error=err),
                 )
             return False
         finally:

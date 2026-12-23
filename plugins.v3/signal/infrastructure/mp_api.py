@@ -656,14 +656,43 @@ class MpApiMixin:
         return {"code": 0, "data": self._tg_console_status_data()}
 
     def api_preview_tg_console(self) -> Dict[str, Any]:
+        from ..domain.fusion_rich_message import (
+            VALID_TABS,
+            extract_rich_buttons,
+            fusion_rich_blocks_to_html,
+            render_v7_rich_message,
+        )
+
         scope_factory = getattr(self, "_subscription_calendar_read_scope", None)
         with (scope_factory() if callable(scope_factory) else nullcontext()):
             token, chat_id, _source = self._resolve_fusion_telegram_config()
             state = self._tg_console_state(chat_id=chat_id)
             state.pop("v7_model", None)
+            tabs_preview: Dict[str, Dict[str, Any]] = {}
+            rich_html = ""
             try:
                 self._compose_tg_console_v7_model(state)
                 rich_message = self._build_tg_console_rich_message(state)
+                rich_html = fusion_rich_blocks_to_html(rich_message)
+                model = state.get("v7_model")
+                if isinstance(model, dict):
+                    action_buttons = self._v7_update_action_buttons(state) if hasattr(self, "_v7_update_action_buttons") else []
+                    status_blocks = self._v7_action_status_blocks(state) if hasattr(self, "_v7_action_status_blocks") else []
+                    for tab in VALID_TABS:
+                        tab_state = {**state, "active_tab": tab}
+                        tab_buttons = self._v7_card_buttons(tab_state) if hasattr(self, "_v7_card_buttons") else []
+                        tab_msg = render_v7_rich_message(
+                            model,
+                            active_tab=tab,
+                            buttons=tab_buttons,
+                            action_buttons=action_buttons,
+                            status_blocks=status_blocks,
+                        )
+                        tabs_preview[tab] = {
+                            "telegram_rich_message": tab_msg,
+                            "rich_html": fusion_rich_blocks_to_html(tab_msg),
+                            "buttons": extract_rich_buttons(tab_msg),
+                        }
             except Exception as err:
                 rich_message = {"html": "", "skip_entity_detection": True}
                 state.setdefault("subscription_calendar_status", "failed")
@@ -674,6 +703,8 @@ class MpApiMixin:
             snapshot = snapshot_getter() if callable(snapshot_getter) else None
             data = {
                 "telegram_rich_message": rich_message,
+                "rich_html": rich_html,
+                "tabs": tabs_preview,
                 "calendar_status": status,
                 "calendar_items": list(getattr(snapshot, "items", ()) or ()),
                 "calendar_errors": errors[:3],
@@ -817,6 +848,7 @@ class MpApiMixin:
                 payload["refresh"] = refresh
                 self._save_task_result("站点数据统计", False, 1, msg)
                 if scheduled_failure_notify:
+                    from ..domain.rich_notification import build_site_stat_rich
                     self._notify_fusion_task_outcome(
                         mtype=self._notification_type(self._site_stat_notify_type),
                         title="Signal - 站点统计",
@@ -833,6 +865,7 @@ class MpApiMixin:
                         notification_fingerprint=self._notification_error_fingerprint(msg),
                         notification_cooldown=False,
                         notification_manual=notify,
+                        rich_spec=build_site_stat_rich(payload, title="Signal - 站点统计", text=msg, success=False, error=msg),
                     )
                 return {"code": 1, "msg": msg, "data": payload}
             chart = {"code": 1 if snapshot.get("error") else 0, "msg": snapshot.get("error") or "", "data": snapshot}
@@ -841,6 +874,7 @@ class MpApiMixin:
                 payload = (chart or {}).get("data") or {"date": "", "basis": "today", "sites": [], "upload_total": 0, "download_total": 0}
                 self._save_task_result("站点数据统计", False, 1, msg)
                 if scheduled_failure_notify:
+                    from ..domain.rich_notification import build_site_stat_rich
                     self._notify_fusion_task_outcome(
                         mtype=self._notification_type(self._site_stat_notify_type),
                         title="Signal - 站点统计",
@@ -857,6 +891,7 @@ class MpApiMixin:
                         notification_fingerprint=self._notification_error_fingerprint(msg),
                         notification_cooldown=False,
                         notification_manual=notify,
+                        rich_spec=build_site_stat_rich(payload, title="Signal - 站点统计", text=msg, success=False, error=msg),
                     )
                 return {"code": 1, "msg": msg, "data": payload}
             payload = chart.get("data") or {}
@@ -925,10 +960,20 @@ class MpApiMixin:
                     if active_count else "未启用 PT 站点")
             self._save_task_result("站点数据统计", True, 0, text)
             if scheduled_success_notify:
+                from ..domain.rich_notification import build_site_stat_rich
                 has_increment = bool(payload.get("upload_total") or payload.get("download_total"))
                 notification_text = text
                 if not getattr(self, "_fusion_notify_enabled", False):
                     notification_text = self._format_site_stat_success_notification(payload, text, states)
+                enriched_sites = [
+                    {
+                        **item,
+                        "upload_text": self._format_bytes(item.get("upload", 0)),
+                        "download_text": self._format_bytes(item.get("download", 0)),
+                    }
+                    for item in (payload.get("sites") or [])
+                    if isinstance(item, dict)
+                ]
                 fingerprint_sites = sorted([
                     {
                         "name": str(item.get("name") or ""),
@@ -949,7 +994,7 @@ class MpApiMixin:
                     affected_owner="persistent-sites",
                     notification_status="changed" if has_increment else "noop",
                     notification_target="daily_increment",
-                        notice_action={"kind": "site_stat", "payload": {}},
+                    notice_action={"kind": "site_stat", "payload": {}},
                     notification_fingerprint=(
                         self._notification_outcome_fingerprint({
                             "date": str(payload.get("date") or ""),
@@ -960,6 +1005,16 @@ class MpApiMixin:
                     ),
                     notification_cooldown=has_increment,
                     notification_manual=notify,
+                    rich_spec=build_site_stat_rich(
+                        {**payload, "sites": enriched_sites},
+                        states=states,
+                        faults=faults,
+                        upload_text=upload,
+                        download_text=download,
+                        title="Signal - 站点统计",
+                        text=notification_text,
+                        success=True,
+                    ),
                 )
             if scheduled_failure_notify:
                 self._notify_site_fault_outcome(faults, manual=notify)
@@ -1022,13 +1077,15 @@ class MpApiMixin:
         recovery bookkeeping is skipped there and the two routes stay exclusive.
         """
         if faults:
+            from ..domain.rich_notification import build_site_stat_rich
+            fault_text = "\n".join([
+                f"发现 {len(faults)} 个站点异常",
+                *self._format_site_state_lines(faults, suffix="需要处理"),
+            ])
             self._notify_fusion_task_outcome(
                 mtype=self._notification_type(self._site_stat_notify_type),
                 title="Signal - 站点异常",
-                text="\n".join([
-                    f"发现 {len(faults)} 个站点异常",
-                    *self._format_site_state_lines(faults, suffix="需要处理"),
-                ]),
+                text=fault_text,
                 outcome=f"站点异常 {len(faults)} 个",
                 success=False,
                 component="site_stat",
@@ -1042,10 +1099,18 @@ class MpApiMixin:
                 }),
                 notification_cooldown=True,
                 notification_manual=manual,
+                rich_spec=build_site_stat_rich(
+                    {"active_count": len(faults)},
+                    faults=faults,
+                    title="Signal - 站点异常",
+                    text=fault_text,
+                    success=False,
+                ),
             )
             return
         if getattr(self, "_fusion_notify_enabled", False):
             return
+        from ..domain.rich_notification import build_site_stat_rich
         self._notify_fusion_task_outcome(
             mtype=self._notification_type(self._site_stat_notify_type),
             title="Signal - 站点异常恢复",
@@ -1059,6 +1124,11 @@ class MpApiMixin:
             notification_status="recovered",
             notification_target="site_faults",
             notification_manual=False,
+            rich_spec=build_site_stat_rich(
+                title="Signal - 站点异常恢复",
+                text="全部启用站点刷新正常",
+                success=True,
+            ),
         )
 
     def _refresh_site_userdata_for_stat(self, trigger: str = "manual") -> Dict[str, Any]:

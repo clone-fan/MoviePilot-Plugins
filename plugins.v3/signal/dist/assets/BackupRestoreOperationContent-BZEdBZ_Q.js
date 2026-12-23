@@ -140,22 +140,46 @@ function actionMessageFromResponse(res, label = '操作') {
   return sanitizeActionMessage(detail || `${label}已${ok ? '完成' : '失败'}`)
 }
 
-async function withTimeout(promise, path, timeoutMs = DEFAULT_PLUGIN_API_TIMEOUT_MS) {
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return promise
+async function withTimeout(promise, path, timeoutMs = DEFAULT_PLUGIN_API_TIMEOUT_MS, { signal = null } = {}) {
+  if (signal?.aborted) {
+    throw Object.assign(new Error(`MoviePilot plugin API aborted: ${path}`), { name: 'AbortError', aborted: true })
+  }
+  const hasTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0;
+  if (!hasTimeout && !signal) return promise
 
   let timer;
+  let onAbort;
   try {
-    return await Promise.race([
-      promise,
-      new Promise((_, reject) => {
+    const racers = [promise];
+    if (hasTimeout) {
+      racers.push(new Promise((_, reject) => {
         timer = setTimeout(() => {
           reject(new Error(`MoviePilot plugin API timeout/超时: ${path}`));
         }, timeoutMs);
-      }),
-    ])
+      }));
+    }
+    if (signal) {
+      racers.push(new Promise((_, reject) => {
+        onAbort = () => reject(Object.assign(new Error(`MoviePilot plugin API aborted: ${path}`), { name: 'AbortError', aborted: true }));
+        signal.addEventListener('abort', onAbort, { once: true });
+      }));
+    }
+    return await Promise.race(racers)
   } finally {
-    clearTimeout(timer);
+    if (timer) clearTimeout(timer);
+    if (signal && onAbort) signal.removeEventListener('abort', onAbort);
   }
+}
+
+function isAbortError(error) {
+  return Boolean(
+    error && (
+      error.aborted === true
+      || error.name === 'AbortError'
+      || error.code === 'ERR_CANCELED'
+      || error.code === 'ABORTED'
+    ),
+  )
 }
 
 const DEFAULT_PLUGIN_ID = 'Signal';
@@ -170,24 +194,36 @@ function pluginApiPath(pluginId, path) {
   return `plugin/${resolvePluginId(pluginId)}/${String(path || '').replace(/^\/+/, '')}`
 }
 
-async function postPluginApi(api, path, payload = {}, timeoutMs = DEFAULT_PLUGIN_API_TIMEOUT_MS, pluginId = DEFAULT_PLUGIN_ID) {
+async function postPluginApi(api, path, payload = {}, timeoutMs = DEFAULT_PLUGIN_API_TIMEOUT_MS, pluginId = DEFAULT_PLUGIN_ID, options = {}) {
   const apiClient = resolvePluginApi(api);
   if (!apiClient?.post) throw new Error('MoviePilot 插件 API 未就绪')
-  const response = await withTimeout(apiClient.post(pluginApiPath(pluginId, path), payload), path, timeoutMs);
+  const signal = options?.signal;
+  const request = signal
+    ? apiClient.post(pluginApiPath(pluginId, path), payload, { signal })
+    : apiClient.post(pluginApiPath(pluginId, path), payload);
+  const response = await withTimeout(request, path, timeoutMs, { signal });
   return normalizePostActionResponse(path, response)
 }
 
-async function getPluginApi(api, path, pluginId = DEFAULT_PLUGIN_ID) {
+async function getPluginApi(api, path, pluginId = DEFAULT_PLUGIN_ID, options = {}) {
   const apiClient = resolvePluginApi(api);
   if (!apiClient?.get) throw new Error('MoviePilot 插件 API 未就绪')
-  const response = await apiClient.get(pluginApiPath(pluginId, path));
+  const signal = options?.signal;
+  const request = signal
+    ? apiClient.get(pluginApiPath(pluginId, path), { signal })
+    : apiClient.get(pluginApiPath(pluginId, path));
+  const response = await withTimeout(request, path, options?.timeoutMs ?? 0, { signal });
   return unwrapResponse(response)
 }
 
-async function getPluginApiEnvelope(api, path, pluginId = DEFAULT_PLUGIN_ID) {
+async function getPluginApiEnvelope(api, path, pluginId = DEFAULT_PLUGIN_ID, options = {}) {
   const apiClient = resolvePluginApi(api);
   if (!apiClient?.get) throw new Error('MoviePilot 插件 API 未就绪')
-  const response = await apiClient.get(pluginApiPath(pluginId, path));
+  const signal = options?.signal;
+  const request = signal
+    ? apiClient.get(pluginApiPath(pluginId, path), { signal })
+    : apiClient.get(pluginApiPath(pluginId, path));
+  const response = await withTimeout(request, path, options?.timeoutMs ?? 0, { signal });
   return response?.data ?? response
 }
 
@@ -1284,6 +1320,25 @@ function useBackupRestore(api, options = {}) {
       if (response?.code !== 0 || !response?.data?.content_base64) {
         throw new Error(responseMessage(response, '备份归档下载失败'))
       }
+      const shareFn = nativeDevice.value?.share;
+      if (typeof shareFn === 'function') {
+        try {
+          const shareResult = await shareFn({
+            title: String(response.data.name || 'signal-backup.zip'),
+            base64: String(response.data.content_base64),
+            mimeType: 'application/zip',
+            fileName: String(response.data.name || 'signal-backup.zip'),
+          });
+          if (shareResult?.cancelled || shareResult?.outcome === 'cancelled') {
+            return { ...response, cancelled: true }
+          }
+          if (shareResult?.completed || ['completed', 'opened', 'copied'].includes(shareResult?.outcome)) {
+            return response
+          }
+        } catch {
+          // Fall through to browser blob download when native share does not accept binary zip.
+        }
+      }
       downloadBase64File(response.data);
       return response
     } catch (error) {
@@ -2133,6 +2188,6 @@ return (_ctx, _cache) => {
 }
 
 };
-const BackupRestoreOperationContent = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-079fc0e1"]]);
+const BackupRestoreOperationContent = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-dd6dc5d3"]]);
 
-export { ACTION_OPERATION_MODE as A, BackupRestoreOperationContent as B, DEFAULT_PLUGIN_API_TIMEOUT_MS as D, getActionForSurface as a, useBackupRestore as b, useConfigActionRunner as c, getActionsForSurface as d, ActionOperationPanel as e, actionRefreshes as f, getPluginApi as g, getPluginApiEnvelope as h, createV31QuickActions as i, useActionRunner as j, resolveActionAvailability as k, actionGroupRegistry as l, ACTION_DISABLED_REASON as m, resolvePluginApi as r, useAgentOpsTheme as u, withTimeout as w };
+export { ACTION_OPERATION_MODE as A, BackupRestoreOperationContent as B, DEFAULT_PLUGIN_API_TIMEOUT_MS as D, getActionForSurface as a, useBackupRestore as b, useConfigActionRunner as c, getActionsForSurface as d, ActionOperationPanel as e, actionRefreshes as f, getPluginApi as g, getPluginApiEnvelope as h, isAbortError as i, createV31QuickActions as j, useActionRunner as k, resolveActionAvailability as l, actionGroupRegistry as m, ACTION_DISABLED_REASON as n, resolvePluginApi as r, useAgentOpsTheme as u, withTimeout as w };

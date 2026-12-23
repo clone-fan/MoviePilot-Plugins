@@ -123,15 +123,28 @@ class EventsMixin:
                 except AttributeError:
                     pass
         if results and not self._fusion_notify_enabled and (has_failed_task or (not task_sent_message and action not in quiet_success_actions)):
-            self._notify_or_console(mtype=MessageType.Plugin, title="Signal 命令执行结果", text="\n".join(results))
+            from ..domain.rich_notification import build_command_result_rich
+            self._notify_or_console(
+                mtype=MessageType.Plugin,
+                title="Signal 命令执行结果",
+                text="\n".join(results),
+                component="command_result",
+                rich_spec=build_command_result_rich(
+                    command=f"/{action}" if action else "Signal 命令",
+                    results=results,
+                    success=not has_failed_task,
+                    title="Signal 命令执行结果",
+                ),
+            )
 
     def on_message_action(self, event: Event = None):
         """接收 MoviePilot 通知渠道转发的 `[PLUGIN]Signal|...` 按钮回调。"""
         if self._event_should_noop_after_stop():
             return
         notice_info = getattr(event, "event_data", None) if event else None
+        allowed_plugin_ids = {self.__class__.__name__.lower(), "signal"}
         if (isinstance(notice_info, dict)
-                and str(notice_info.get("plugin_id") or "").lower() == "signal"
+                and str(notice_info.get("plugin_id") or "").strip().lower() in allowed_plugin_ids
                 and str(notice_info.get("text") or "").startswith("sn1:")):
             handler = getattr(self, "_notice_handle_action", None)
             if callable(handler):
@@ -231,18 +244,20 @@ class EventsMixin:
                 self.save_data("subfill_handled", handled)
                 text = self._format_subfill(filled)
                 self._save_task_result("订阅规则填充", True, 0, text)
-                self._notify_subfill_completion("subfill_download", "下载完成", text)
+                self._notify_subfill_completion("subfill_download", "下载完成", text, filled=filled)
         except Exception as err:
             logger.error(f"Signal 订阅规则填充失败：{err}")
             self._notify_subfill_failure("subfill_download", "下载完成", err)
 
-    def _notify_subfill_completion(self, task_key: str, source_label: str, text: str):
+    def _notify_subfill_completion(self, task_key: str, source_label: str, text: str, *, filled: List[Dict[str, Any]] = None):
         """通知订阅规则填充的实际变更结果。"""
         if not self._subfill_completion_notify_enabled:
             return
+        from ..domain.rich_notification import build_subfill_rich
+        title = f"Signal - 订阅规则填充（{source_label}）"
         self._notify_fusion_task_outcome(
             mtype=self._notification_type(self._subfill_completion_notify_type),
-            title=f"Signal - 订阅规则填充（{source_label}）",
+            title=title,
             text=text,
             outcome=f"{source_label}填充完成",
             success=True,
@@ -250,16 +265,25 @@ class EventsMixin:
             task_key=task_key,
             task_group="规则填充",
             affected_owner="subscription-rules",
+            rich_spec=build_subfill_rich(
+                source_label=source_label,
+                filled=filled or [],
+                success=True,
+                title=title,
+                text=text,
+            ),
         )
 
     def _notify_subfill_failure(self, task_key: str, source_label: str, error: Any):
         """通知订阅规则填充的执行异常。"""
         if not self._subfill_completion_notify_enabled:
             return
+        from ..domain.rich_notification import build_subfill_rich
+        title = f"Signal - 订阅规则填充（{source_label}）"
         message = f"订阅规则填充（{source_label}）失败：{str(error)[:300]}"
         self._notify_fusion_task_outcome(
             mtype=self._notification_type(self._subfill_completion_notify_type),
-            title=f"Signal - 订阅规则填充（{source_label}）",
+            title=title,
             text=message,
             outcome=f"{source_label}填充失败",
             success=False,
@@ -267,6 +291,13 @@ class EventsMixin:
             task_key=task_key,
             task_group="规则填充",
             affected_owner="subscription-rules",
+            rich_spec=build_subfill_rich(
+                source_label=source_label,
+                success=False,
+                title=title,
+                text=message,
+                error=error,
+            ),
         )
 
     @staticmethod
@@ -494,9 +525,10 @@ class EventsMixin:
             if result is None:
                 raise RuntimeError(f"订阅 {sid} 更新未成功")
             self._subfill_log(getattr(sub, "name", str(sid)), f"二级分类[{category}]", upd)
-            text = self._format_subfill([{"name": getattr(sub, "name", str(sid)), "update": upd}])
+            filled_items = [{"name": getattr(sub, "name", str(sid)), "update": upd}]
+            text = self._format_subfill(filled_items)
             self._save_task_result("订阅规则填充", True, 0, text)
-            self._notify_subfill_completion("subfill_category", "二级分类", text)
+            self._notify_subfill_completion("subfill_category", "二级分类", text, filled=filled_items)
         except Exception as err:
             logger.error(f"Signal 订阅二级分类填充失败：{err}")
             self._notify_subfill_failure("subfill_category", "二级分类", err)
@@ -584,13 +616,24 @@ class EventsMixin:
             if self._tg_console_enabled and self._tg_console_suppress_individual_notifications:
                 return
             if legacy_notify:
+                from ..domain.rich_notification import build_msgnotify_rich, is_public_safe_image_url
+                msg_spec = build_msgnotify_rich(group=group, info=info, title=title, text=text)
+                msg_payload = {
+                    "mtype": self._notification_type(self._msgnotify_notify_type, "MediaServer"),
+                    "title": title,
+                    "text": text,
+                    "image": image,
+                    "template_vars": msg_spec.template_vars,
+                }
+                # Telegram RICH_HTML skips local image download and passes <img src> directly
+                # to Telegram servers. Only attach rich_content when image is absent or a public
+                # credential-free http(s) URL so LAN/private Emby/Jellyfin/Plex covers keep sendPhoto.
+                if not image or is_public_safe_image_url(image):
+                    msg_payload["rich_spec"] = msg_spec
+                else:
+                    msg_payload["skip_auto_rich"] = True
                 self._post_moviepilot_notification(
-                    {
-                        "mtype": self._notification_type(self._msgnotify_notify_type, "MediaServer"),
-                        "title": title,
-                        "text": text,
-                        "image": image,
-                    },
+                    msg_payload,
                     component="msgnotify",
                     title=title,
                 )

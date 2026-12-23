@@ -28,6 +28,7 @@ from .application import update_governance as _update_governance
 from .domain import dashboard_schema as _dashboard_schema
 from .domain import formatters as _formatters
 from .domain import notification_sdk as _notification_sdk
+from .domain import widget_snapshot as _widget_snapshot
 from .infrastructure import mp_api as _mp_api
 from .infrastructure import legacy_agentopsassistant as _legacy_agentopsassistant
 from .infrastructure import plugin_ops as _plugin_ops
@@ -40,7 +41,7 @@ class Signal(_notice_actions.NoticeActionsMixin, _notice_render.NoticeRenderMixi
 
     # The official market gate reads this literal from the class body of
     # __init__.py, so it cannot live only on RuntimeStateMixin.
-    plugin_version = "3.4.3"
+    plugin_version = "3.5.0"
 
     @eventmanager.register(EventType.PluginAction)
     def handle_command(self, event: Event = None):
@@ -77,3 +78,17 @@ class Signal(_notice_actions.NoticeActionsMixin, _notice_render.NoticeRenderMixi
     def get_notification_types(self):
         """声明 Signal 的插件通知类型（纯静态，不读实例状态）。"""
         return _notification_sdk.notification_types()
+
+    def get_widgets(self):
+        """声明 MoviePilot App 三端原生桌面小组件（iOS WidgetKit / Android Glance / HarmonyOS）。"""
+        if not self.get_state():
+            return []
+        return [dict(item) for item in _widget_snapshot.WIDGET_DEFINITIONS]
+
+    def get_widget_data(self, key: str = ""):
+        """返回只读、有界（<32 KiB）的桌面小组件快照，纯内存/持久化读，不发外网。"""
+        return _moviepilot_contract.PluginContractMixin.get_widget_data(self, key=key)
+
+    def close(self):
+        """MoviePilot v3.3+ 插件卸载/热重载显式资源释放钩子。"""
+        return _moviepilot_contract.PluginContractMixin.close(self)

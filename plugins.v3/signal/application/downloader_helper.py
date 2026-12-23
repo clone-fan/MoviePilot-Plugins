@@ -359,6 +359,7 @@ class DownloaderHelperMixin:
                     text += "；" + "；".join(failed_downloaders[:3])
             self._save_task_result(name, success, 0 if success else 1, text)
             if (trigger == "scheduled" or notify) and getattr(self, "_dltag_scheduled_notify", False):
+                from ..domain.rich_notification import build_downloader_helper_rich
                 action_count = counts["tagged"] + counts["seeded"] + counts["cleaned"]
                 notification_status = "error" if counts["failed"] else ("changed" if action_count else "noop")
                 notification_cooldown = bool(counts["failed"] and not action_count)
@@ -373,6 +374,7 @@ class DownloaderHelperMixin:
                     ),
                     notification_cooldown=notification_cooldown,
                     notification_manual=notify,
+                    rich_spec=build_downloader_helper_rich(counts, failed_downloaders=failed_downloaders, title=name, text=text),
                 )
             return success
         except Exception as err:
@@ -381,6 +383,7 @@ class DownloaderHelperMixin:
                 notify
                 or (trigger == "scheduled" and not getattr(self, "_fusion_notify_enabled", False))
             ) and getattr(self, "_dltag_scheduled_notify", False):
+                from ..domain.rich_notification import build_downloader_helper_rich
                 self._notify_fusion_task_outcome(
                     mtype=self._notification_type(self._dltag_notify_type),
                     title="下载器助手异常",
@@ -395,6 +398,7 @@ class DownloaderHelperMixin:
                     notification_fingerprint=self._notification_error_fingerprint(err),
                     notification_cooldown=True,
                     notification_manual=notify,
+                    rich_spec=build_downloader_helper_rich(title="下载器助手异常", text=f"下载器助手执行失败：{err}", error=err),
                 )
             logger.error(f"Signal 下载器助手失败：{err}")
             return False

@@ -110,6 +110,22 @@ def _telegram_http_session() -> Any:
         return _TELEGRAM_HTTP_SESSION
 
 
+def _telegram_http_session_close() -> None:
+    """停用/卸载时停止保活线程并关闭常驻 Telegram HTTP 连接池。"""
+    global _TELEGRAM_HTTP_SESSION
+    _telegram_keepalive_stop()
+    with _TELEGRAM_HTTP_SESSION_LOCK:
+        session = _TELEGRAM_HTTP_SESSION
+        _TELEGRAM_HTTP_SESSION = None
+    if session is not None:
+        close_fn = getattr(session, "close", None)
+        if callable(close_fn):
+            try:
+                close_fn()
+            except Exception:
+                pass
+
+
 class FusionReportMixin:
     """Fusion card data aggregation, refresh orchestration, and Telegram transport helpers.
 
@@ -126,6 +142,10 @@ class FusionReportMixin:
       with .site (SiteConfigDTO) nested, replacing direct SiteOper calls.
     - Refresh failures are rendered on the existing card before returning failure.
     """
+
+    @staticmethod
+    def _close_telegram_http_session() -> None:
+        _telegram_http_session_close()
 
     def run_fusion_card_create(self) -> bool:
         """Create or roll the Fusion card on its configured schedule."""
@@ -172,6 +192,7 @@ class FusionReportMixin:
                     if cancelled():
                         return False
                     if calendar_partial:
+                        from ..domain.rich_notification import build_fusion_notify_rich
                         self._notify_fusion_task_outcome(
                             mtype=self._notification_type("Plugin"),
                             title="Signal - 融合卡订阅日历部分失败",
@@ -190,6 +211,12 @@ class FusionReportMixin:
                                 "errors": self._subscription_calendar_error_fingerprint_values(calendar_snapshot.errors),
                             }),
                             notification_cooldown=True,
+                            rich_spec=build_fusion_notify_rich(
+                                status=str(calendar_snapshot.status or "partial"),
+                                errors=list(calendar_snapshot.errors or [calendar_error]),
+                                title="Signal - 融合卡订阅日历部分失败",
+                                text=calendar_error,
+                            ),
                         )
                     with self._site_refresh_condition:
                         if cancelled():
@@ -226,6 +253,7 @@ class FusionReportMixin:
             try:
                 from ..infrastructure.subscription_calendar import SubscriptionCalendarError
                 if isinstance(err, SubscriptionCalendarError):
+                    from ..domain.rich_notification import build_fusion_notify_rich
                     self._notify_fusion_task_outcome(
                         mtype=self._notification_type("Plugin"),
                         title="Signal - 融合卡订阅日历异常",
@@ -240,6 +268,12 @@ class FusionReportMixin:
                         notification_target="fusion_subscription_calendar",
                         notification_fingerprint=self._notification_error_fingerprint(err),
                         notification_cooldown=True,
+                        rich_spec=build_fusion_notify_rich(
+                            status="failed",
+                            errors=[safe_error],
+                            title="Signal - 融合卡订阅日历异常",
+                            text=f"融合卡读取订阅日历失败：{safe_error}",
+                        ),
                     )
             except Exception as notify_err:
                 logger.warning(f"Signal 融合卡订阅日历失败通知发送异常：{self._telegram_safe_error(str(notify_err), limit=200)}")

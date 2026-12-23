@@ -462,7 +462,13 @@ class TgConsoleCallbackMixin:
         # 定时器只能清理排定时刻之前的那条状态行；同 id 的新动作更新后，旧定时器不得误删新结果。
         scheduled_at = time.time()
 
+        timer_holder: List[Any] = []
+
         def cleanup() -> None:
+            if timer_holder:
+                untrack = getattr(self, "_untrack_runtime_timer", None)
+                if callable(untrack):
+                    untrack(timer_holder[0])
             if self._should_cancel(generation):
                 return
             with self._tg_console_card_lock:
@@ -489,8 +495,16 @@ class TgConsoleCallbackMixin:
             timer = threading.Timer(delay, cleanup)
             timer.daemon = True
             timer.name = "Signal-fusion-status-expiry"
+            timer_holder.append(timer)
+            track = getattr(self, "_track_runtime_timer", None)
+            if callable(track):
+                track(timer)
             timer.start()
         except Exception:
+            if timer_holder:
+                untrack = getattr(self, "_untrack_runtime_timer", None)
+                if callable(untrack):
+                    untrack(timer_holder[0])
             logger.warning(f"Signal 融合卡状态自动下线定时器未能启动：{action_id}")
 
     def _execute_fusion_update_action(self, kind: str, payload: Dict[str, Any],

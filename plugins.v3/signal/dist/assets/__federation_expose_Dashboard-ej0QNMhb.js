@@ -1,5 +1,5 @@
 import { importShared } from './__federation_fn_import-JrT3xvdd.js';
-import { h as getPluginApiEnvelope, i as createV31QuickActions, b as useBackupRestore, j as useActionRunner, k as resolveActionAvailability, A as ACTION_OPERATION_MODE, r as resolvePluginApi, l as actionGroupRegistry, m as ACTION_DISABLED_REASON, u as useAgentOpsTheme, a as getActionForSurface, e as ActionOperationPanel, B as BackupRestoreOperationContent, f as actionRefreshes } from './BackupRestoreOperationContent-DXHxgPBC.js';
+import { h as getPluginApiEnvelope, i as isAbortError, j as createV31QuickActions, b as useBackupRestore, k as useActionRunner, l as resolveActionAvailability, A as ACTION_OPERATION_MODE, r as resolvePluginApi, m as actionGroupRegistry, n as ACTION_DISABLED_REASON, u as useAgentOpsTheme, a as getActionForSurface, e as ActionOperationPanel, B as BackupRestoreOperationContent, f as actionRefreshes } from './BackupRestoreOperationContent-BZEdBZ_Q.js';
 import { aZ as mdiYinYang, c as mdiViewDashboardOutline, a_ as mdiTrashCanOutline, a$ as mdiTagMultiple, b0 as mdiRss, B as mdiRefresh, b1 as mdiLeaf, Y as mdiHeartPulse, b2 as mdiEye, b3 as mdiDatabase, b4 as mdiCog, aq as mdiCloudUploadOutline, b5 as mdiCheckCircle, aA as mdiChartPie, aE as mdiCardPlusOutline, aF as mdiCardAccountDetailsOutline, b6 as mdiCalendarToday, b7 as mdiCalendarCheck, aH as mdiBroom, aO as mdiBackupRestore, aK as mdiBellOutline, b8 as mdiArrowUp, b9 as mdiArrowDown, _ as _export_sfc } from './mdi-C-DzJKW5.js';
 
 // 共享格式化工具 — 跨组件复用，禁止在各 vue 里各写一份
@@ -121,10 +121,11 @@ function useSiteChart(api, pluginId = 'Signal') {
     return sitePercent(value, siteTrafficTotal.value)
   }
 
-  async function loadSiteChart() {
+  async function loadSiteChart({ signal = undefined } = {}) {
     if (!api) return
     try {
-      const res = await getPluginApiEnvelope(api, 'site_stat_chart', pluginId);
+      const res = await getPluginApiEnvelope(api, 'site_stat_chart', pluginId, { signal });
+      if (signal?.aborted) return
       const payload = res && typeof res === 'object' && 'data' in res ? res.data : res;
       Object.assign(siteChart, {
         date: '',
@@ -147,6 +148,7 @@ function useSiteChart(api, pluginId = 'Signal') {
         last_error: payload?.last_error || payload?.error || (res?.code && res?.msg ? res.msg : ''),
       });
     } catch (err) {
+      if (signal?.aborted || isAbortError(err)) return
       Object.assign(siteChart, {
         date: '',
         basis: 'error',
@@ -237,6 +239,7 @@ function useQuickActionController(options = {}) {
     iconSet = {},
     actions: suppliedActions = null,
     pluginId = 'Signal',
+    hostSdk = null,
     pluginEnabled = true,
     tasks = [],
     componentStates = {},
@@ -254,7 +257,7 @@ function useQuickActionController(options = {}) {
   const registeredActions = suppliedActions || createV31QuickActions(iconSet, surface);
   let actionRunner = null;
 
-  const backupRestore = useBackupRestore(api, { pluginEnabled, pluginId });
+  const backupRestore = useBackupRestore(api, { pluginEnabled, pluginId, hostSdk });
 
   function availabilityContext(action, overrides = {}) {
     const running = actionRunner?.isActionRunning(action) === true;
@@ -285,6 +288,11 @@ function useQuickActionController(options = {}) {
     getDisabledMessage,
     getPayloadContext: () => ({ config: actionConfig.value, runtime: {} }),
     onSuccess: async context => {
+      try {
+        const sdk = resolveMaybeValue(hostSdk);
+        const device = sdk?.native?.device || sdk?.sdk?.native?.device;
+        device?.haptic?.('light');
+      } catch { /* ignore unsupported haptic bridge */ }
       if (typeof onSuccess === 'function') await onSuccess(context);
     },
     onFailure: async context => {
@@ -2007,6 +2015,7 @@ async function refreshSiteChart({ throwOnError = false } = {}) {
 const quickActionController = useQuickActionController({
   api: apiHandle,
   pluginId: () => props.pluginId,
+  hostSdk: () => props.hostSdk,
   surface: 'dashboard',
   iconSet: v31Icons,
   pluginEnabled: () => dashboard.enabled !== false,
@@ -2050,19 +2059,32 @@ const {
   icons: v31Icons,
 });
 
-async function loadFusionCard({ throwOnError = false } = {}) {
+let dashboardAbortController = null;
+let isUnmounted = false;
+
+function resetDashboardAbortController() {
+  if (dashboardAbortController) {
+    try { dashboardAbortController.abort(); } catch { /* ignore */ }
+  }
+  dashboardAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  return dashboardAbortController?.signal
+}
+
+async function loadFusionCard({ throwOnError = false, signal = undefined } = {}) {
   if (dashboard.enabled === false) {
     resetFusionCardState(fusionCard, false);
     return
   }
   if (!props.api) return
   try {
-    const response = await getPluginApiEnvelope(props.api, 'tg_console_status', () => props.pluginId);
+    const response = await getPluginApiEnvelope(props.api, 'tg_console_status', () => props.pluginId, { signal });
+    if (isUnmounted || signal?.aborted) return { ok: false, aborted: true }
     const payload = response?.data || response;
     if (!payload || typeof payload !== 'object') throw new Error('融合通知卡状态刷新返回无效数据')
     applyFusionCardPayload(fusionCard, payload);
     return { ok: true, data: payload }
   } catch (error) {
+    if (isUnmounted || isAbortError(error)) return { ok: false, aborted: true }
     fusionCard.lastError = '融合卡状态读取失败，请稍后重试';
     if (throwOnError) throw error
     return { ok: false, error }
@@ -2071,16 +2093,19 @@ async function loadFusionCard({ throwOnError = false } = {}) {
 
 async function loadDashboard() {
   if (!props.api) return
+  const signal = resetDashboardAbortController();
   loading.value = true;
   error.value = '';
   emit('update:refreshStatus', 'loading');
   try {
-    const response = await getPluginApiEnvelope(props.api, 'dashboard', () => props.pluginId);
+    const response = await getPluginApiEnvelope(props.api, 'dashboard', () => props.pluginId, { signal });
+    if (isUnmounted || signal?.aborted) return
     const payload = response?.data || response;
     if (payload && typeof payload === 'object') {
       applyDashboardPayload(dashboard, payload);
     }
-    await Promise.all([loadSiteChart(), loadFusionCard(), quickActionController.loadActionContext()]);
+    await Promise.all([loadSiteChart({ signal }), loadFusionCard({ signal }), quickActionController.loadActionContext()]);
+    if (isUnmounted || signal?.aborted) return
     const siteError = siteChartError();
     if (siteError) {
       error.value = siteError;
@@ -2091,10 +2116,11 @@ async function loadDashboard() {
     emit('loaded');
     emit('update:refreshStatus', 'success');
   } catch (err) {
+    if (isUnmounted || isAbortError(err)) return
     error.value = err?.message || '仪表盘数据加载失败';
     emit('update:refreshStatus', 'error');
   } finally {
-    loading.value = false;
+    if (!isUnmounted && !signal?.aborted) loading.value = false;
   }
 }
 
@@ -2150,6 +2176,11 @@ onMounted$1(() => {
 });
 
 onBeforeUnmount(() => {
+  isUnmounted = true;
+  if (dashboardAbortController) {
+    try { dashboardAbortController.abort(); } catch { /* ignore */ }
+    dashboardAbortController = null;
+  }
   if (typeof offHostBack === 'function') offHostBack();
   offHostBack = null;
 });
